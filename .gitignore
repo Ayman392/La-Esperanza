@@ -14,6 +14,7 @@ client/next-env.d.ts
 
 # Express build outputs
 server/dist/
+server/src/generated/prisma/
 
 # TypeScript incremental build info
 *.tsbuildinfo
