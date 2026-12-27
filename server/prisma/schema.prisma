@@ -1,0 +1,465 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  OWNER
+  STAFF
+  MEMBER
+}
+
+enum PerfumeGender {
+  MEN
+  WOMEN
+  UNISEX
+}
+
+enum VariantSize {
+  TESTER_1_5ML
+  BOTTLE_15ML
+  BOTTLE_30ML
+}
+
+enum DeliveryArea {
+  INSIDE_DHAKA
+  OUTSIDE_DHAKA
+  IN_PERSON
+}
+
+enum OrderChannel {
+  WEBSITE
+  WHATSAPP
+  MESSENGER
+  OTHER_SOCIAL
+  QUICK_SALE
+}
+
+enum OrderStatus {
+  NEW
+  CONFIRMED
+  PACKED
+  SENT_TO_PATHAO
+  DELIVERED
+  CANCELLED
+  RETURNED
+}
+
+enum BundleType {
+  PICK_3_15ML
+  PICK_3_30ML
+}
+
+enum OrderItemType {
+  STANDARD
+  BUNDLE_ITEM
+  FREE_TESTER
+}
+
+enum PaymentMethod {
+  CASH
+  COD
+  BKASH
+  NAGAD
+}
+
+enum PaymentPurpose {
+  ADVANCE_DELIVERY
+  ORDER_PAYMENT
+  COD_COLLECTION
+  DUE_SETTLEMENT
+  REFUND
+}
+
+enum PaymentStatus {
+  PENDING_VERIFICATION
+  VERIFIED
+  DUE_FROM_COURIER
+  DUE_FROM_CUSTOMER
+  REJECTED
+  REFUNDED
+}
+
+enum MoneyHolderType {
+  PARTNER
+  COURIER
+  CUSTOMER_DUE
+}
+
+enum ExpenseCategory {
+  COURIER_CHARGE
+  MATERIALS
+  PACKAGING
+  MARKETING
+  OPERATIONS
+  OTHER
+}
+
+enum ExpensePayerType {
+  PARTNER_PERSONAL
+  BUSINESS_CASH
+}
+
+enum StockMovementType {
+  BATCH_FILL
+  ORDER_RESERVE
+  ORDER_RELEASE
+  ORDER_DISPATCH
+  QUICK_SALE
+  RETURN_RESTOCK
+  RETURN_WRITEOFF
+  DAMAGED_WRITEOFF
+  ADJUSTMENT
+}
+
+enum AuditEntityType {
+  PRODUCT
+  VARIANT
+  BATCH
+  STOCK
+  ORDER
+  PAYMENT
+  EXPENSE
+  CUSTOMER
+  STORE_SETTINGS
+  USER
+}
+
+model User {
+  id               String   @id @default(cuid())
+  email            String   @unique
+  name             String
+  phone            String?  @unique
+  role             UserRole @default(MEMBER)
+  isActive         Boolean  @default(true)
+  twoFactorEnabled Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  customer         Customer?
+  createdBatches   Batch[]
+  stockMovements   StockMovement[]
+  createdOrders    Order[]         @relation("OrderCreatedBy")
+  confirmedOrders  Order[]         @relation("OrderConfirmedBy")
+  heldPayments     Payment[]       @relation("PaymentHolder")
+  verifiedPayments Payment[]       @relation("PaymentVerifiedBy")
+  paidExpenses     Expense[]       @relation("ExpensePaidBy")
+  createdExpenses  Expense[]       @relation("ExpenseCreatedBy")
+  updatedSettings  StoreSettings[]
+  auditLogs        AuditLog[]
+
+  @@index([role])
+}
+
+model Product {
+  id            String        @id @default(cuid())
+  slug          String        @unique
+  name          String
+  inspiredBy    String
+  gender        PerfumeGender
+  concentration String        @default("EDP")
+  description   String?
+  topNotes      String[]
+  heartNotes    String[]
+  baseNotes     String[]
+  longevity     String?
+  projection    String?
+  seasons       String[]
+  occasions     String[]
+  imageUrls     String[]
+  isActive      Boolean       @default(true)
+  sortOrder     Int           @default(0)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  variants ProductVariant[]
+
+  @@index([isActive, gender])
+  @@index([name])
+  @@index([inspiredBy])
+}
+
+model ProductVariant {
+  id                String      @id @default(cuid())
+  productId         String
+  sku               String      @unique
+  sizeType          VariantSize
+  sizeLabel         String
+  priceBdt          Int
+  costBdt           Int?
+  stockOnHand       Int         @default(0)
+  stockReserved     Int         @default(0)
+  lowStockThreshold Int         @default(5)
+  isActive          Boolean     @default(true)
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  product        Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  batches        Batch[]
+  stockMovements StockMovement[]
+  orderItems     OrderItem[]
+
+  @@unique([productId, sizeType])
+  @@index([sizeType, isActive])
+  @@index([stockOnHand, lowStockThreshold])
+}
+
+model Batch {
+  id           String   @id @default(cuid())
+  batchNumber  String   @unique
+  variantId    String
+  initialQty   Int
+  remainingQty Int
+  filledAt     DateTime
+  notes        String?
+  createdById  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  variant          ProductVariant   @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  createdBy        User             @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  orderItemBatches OrderItemBatch[]
+  stockMovements   StockMovement[]
+
+  @@index([variantId, filledAt])
+}
+
+model StockMovement {
+  id            String            @id @default(cuid())
+  variantId     String
+  batchId       String?
+  orderId       String?
+  orderItemId   String?
+  type          StockMovementType
+  quantityDelta Int
+  reservedDelta Int               @default(0)
+  reason        String?
+  createdById   String?
+  createdAt     DateTime          @default(now())
+
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  batch     Batch?         @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  order     Order?         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  orderItem OrderItem?     @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  createdBy User?          @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([variantId, createdAt])
+  @@index([orderId])
+  @@index([batchId])
+  @@index([type, createdAt])
+}
+
+model Customer {
+  id             String        @id @default(cuid())
+  phone          String        @unique
+  name           String
+  defaultAddress String?
+  defaultArea    DeliveryArea?
+  notes          String?
+  userId         String?       @unique
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  orders Order[]
+
+  @@index([name])
+}
+
+model Order {
+  id                 String       @id @default(cuid())
+  orderNumber        String       @unique
+  customerId         String?
+  channel            OrderChannel
+  status             OrderStatus  @default(NEW)
+  deliveryArea       DeliveryArea
+  shippingName       String?
+  shippingPhone      String?
+  shippingAddress    String?
+  itemsSubtotalBdt   Int
+  discountBdt        Int          @default(0)
+  deliveryChargeBdt  Int          @default(0)
+  totalBdt           Int
+  advanceRequiredBdt Int          @default(0)
+  courierName        String?
+  trackingNumber     String?
+  confirmedAt        DateTime?
+  packedAt           DateTime?
+  dispatchedAt       DateTime?
+  deliveredAt        DateTime?
+  cancelledAt        DateTime?
+  returnedAt         DateTime?
+  customerNote       String?
+  adminNote          String?
+  createdById        String?
+  confirmedById      String?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  customer       Customer?       @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdBy      User?           @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  confirmedBy    User?           @relation("OrderConfirmedBy", fields: [confirmedById], references: [id], onDelete: Restrict)
+  bundles        OrderBundle[]
+  items          OrderItem[]
+  payments       Payment[]
+  stockMovements StockMovement[]
+  expenses       Expense[]
+
+  @@index([orderNumber, shippingPhone])
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+  @@index([channel, createdAt])
+  @@index([deliveryArea, createdAt])
+  @@index([trackingNumber])
+}
+
+model OrderBundle {
+  id             String     @id @default(cuid())
+  orderId        String
+  bundleType     BundleType
+  bundleTitle    String
+  bundlePriceBdt Int
+  createdAt      DateTime   @default(now())
+
+  order Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  items OrderItem[]
+
+  @@index([orderId])
+}
+
+model OrderItem {
+  id                  String        @id @default(cuid())
+  orderId             String
+  orderBundleId       String?
+  variantId           String
+  itemType            OrderItemType
+  productNameSnapshot String
+  sizeLabelSnapshot   String
+  quantity            Int
+  unitPriceBdt        Int
+  lineTotalBdt        Int
+  unitCostBdt         Int?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  order          Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderBundle    OrderBundle?     @relation(fields: [orderBundleId], references: [id], onDelete: Cascade)
+  variant        ProductVariant   @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  batches        OrderItemBatch[]
+  stockMovements StockMovement[]
+
+  @@index([orderId])
+  @@index([orderBundleId])
+  @@index([variantId])
+}
+
+model OrderItemBatch {
+  id            String   @id @default(cuid())
+  orderItemId   String
+  batchId       String
+  quantity      Int
+  restockedQty  Int      @default(0)
+  writtenOffQty Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  batch     Batch     @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  @@unique([orderItemId, batchId])
+  @@index([orderItemId])
+  @@index([batchId])
+}
+
+model Payment {
+  id            String          @id @default(cuid())
+  orderId       String
+  method        PaymentMethod
+  purpose       PaymentPurpose  @default(ORDER_PAYMENT)
+  status        PaymentStatus
+  amountBdt     Int
+  transactionId String?         @unique
+  senderNumber  String?
+  holderType    MoneyHolderType
+  holderUserId  String?
+  courierName   String?
+  verifiedById  String?
+  verifiedAt    DateTime?
+  receivedAt    DateTime?
+  notes         String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  order      Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  holderUser User? @relation("PaymentHolder", fields: [holderUserId], references: [id], onDelete: Restrict)
+  verifiedBy User? @relation("PaymentVerifiedBy", fields: [verifiedById], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([status, createdAt])
+  @@index([holderType, holderUserId])
+  @@index([receivedAt])
+}
+
+model Expense {
+  id           String           @id @default(cuid())
+  expenseDate  DateTime
+  category     ExpenseCategory
+  amountBdt    Int
+  paidByType   ExpensePayerType
+  paidByUserId String
+  orderId      String?
+  note         String?
+  createdById  String
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  paidByUser User   @relation("ExpensePaidBy", fields: [paidByUserId], references: [id], onDelete: Restrict)
+  createdBy  User   @relation("ExpenseCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  order      Order? @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([expenseDate])
+  @@index([category, expenseDate])
+  @@index([paidByUserId, paidByType])
+  @@index([orderId])
+}
+
+model StoreSettings {
+  id                         Int      @id @default(1)
+  deliveryInsideDhakaBdt     Int      @default(60)
+  deliveryOutsideDhakaBdt    Int      @default(120)
+  requireAdvanceOutsideDhaka Boolean  @default(true)
+  bundle3x15mlPriceBdt       Int      @default(1099)
+  bundle3x30mlPriceBdt       Int      @default(1999)
+  minStandaloneTesters       Int      @default(3)
+  freeTesterOn3x15mlEnabled  Boolean  @default(true)
+  freeTesterEvery15mlCount   Int      @default(3)
+  freeTesterAppliesToBundle  Boolean  @default(true)
+  updatedById                String?
+  updatedAt                  DateTime @updatedAt
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+model AuditLog {
+  id          String          @id @default(cuid())
+  actorUserId String?
+  entityType  AuditEntityType
+  entityId    String
+  action      String
+  beforeData  Json?
+  afterData   Json?
+  reason      String?
+  createdAt   DateTime        @default(now())
+
+  actorUser User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([createdAt])
+}
