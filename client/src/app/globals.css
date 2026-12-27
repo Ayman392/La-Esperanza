@@ -1,0 +1,194 @@
+@import "tailwindcss";
+@import "@heroui/styles";
+
+@custom-variant dark (&:is(.dark *, [data-theme="dark"] *));
+
+/*
+ * LA ESPERANZA brand palette & typography theme settings.
+ *
+ * shadcn/ui and HeroUI v3 token harmony:
+ * - Shared identical-role tokens (--background, --foreground, --border, --radius,
+ *   --accent, --accent-foreground) are unified directly to the brand palette.
+ * - shadcn-only tokens (--primary, --secondary, --card, --popover, --muted-foreground,
+ *   --destructive, --input, --ring) and HeroUI-only tokens (--surface*, --overlay*,
+ *   --default*, --field-*, --focus, --link, --separator, --danger) do not collide and
+ *   all derive from the same brand palette.
+ * - Known conflict (--muted): shadcn/ui uses --muted as a subtle background surface
+ *   (paired with --muted-foreground for text), whereas HeroUI v3 uses --muted as a
+ *   muted text color. Because shadcn/ui is the default library in this project, :root
+ *   keeps --muted as the warm ivory surface for shadcn/ui, --field-placeholder is
+ *   explicitly mapped to --muted-foreground for HeroUI inputs, and the .heroui-theme
+ *   scope remaps --muted to --muted-foreground whenever a HeroUI component is rendered.
+ */
+
+@theme inline {
+  /* Brand palette utilities */
+  --color-brand-brown: var(--brand-brown);
+  --color-brand-rose-gold: var(--brand-rose-gold);
+  --color-brand-ivory: var(--brand-ivory);
+
+  /* Typography (Cormorant Garamond headings, Inter body, Noto Sans Bengali ৳ fallback) */
+  --font-sans:
+    var(--font-inter), var(--font-noto-sans-bengali), ui-sans-serif, system-ui,
+    sans-serif;
+  --font-serif:
+    var(--font-cormorant-garamond), var(--font-noto-sans-bengali), ui-serif,
+    Georgia, serif;
+  --font-bengali: var(--font-noto-sans-bengali), ui-sans-serif, sans-serif;
+
+  /* shadcn/ui semantic tokens (non-overlapping with HeroUI @theme inline) */
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  :root,
+  .light,
+  [data-theme="light"] {
+    color-scheme: light;
+
+    /* LA ESPERANZA brand constants */
+    --brand-brown: #2a110e;
+    --brand-rose-gold: #c9976a;
+    --brand-ivory: #f7f0e8;
+
+    /* Shared base tokens (shadcn/ui + HeroUI v3) */
+    --background: var(--brand-ivory);
+    --foreground: var(--brand-brown);
+    --accent: var(--brand-rose-gold);
+    --accent-foreground: var(--brand-brown);
+    --border: #dfd2c3;
+    --radius: 0.5rem;
+
+    /* shadcn/ui tokens */
+    --primary: var(--brand-brown);
+    --primary-foreground: var(--brand-ivory);
+    --secondary: #ede3d7;
+    --secondary-foreground: var(--brand-brown);
+    --card: #fbf7f2;
+    --card-foreground: var(--brand-brown);
+    --popover: #fbf7f2;
+    --popover-foreground: var(--brand-brown);
+    --muted: #ede3d7;
+    --muted-foreground: #6e5650;
+    --destructive: #b42318;
+    --destructive-foreground: var(--brand-ivory);
+    --input: #dfd2c3;
+    --ring: var(--brand-rose-gold);
+
+    /* HeroUI v3 tokens aligned to the same brand palette */
+    --surface: #fbf7f2;
+    --surface-foreground: var(--brand-brown);
+    --surface-secondary: #f2e8dc;
+    --surface-secondary-foreground: var(--brand-brown);
+    --surface-tertiary: #eae0d2;
+    --surface-tertiary-foreground: var(--brand-brown);
+    --overlay: #fbf7f2;
+    --overlay-foreground: var(--brand-brown);
+    --default: #ede3d7;
+    --default-foreground: var(--brand-brown);
+    --field-background: #fbf7f2;
+    --field-foreground: var(--brand-brown);
+    --field-placeholder: var(--muted-foreground);
+    --field-border: var(--border);
+    --focus: var(--ring);
+    --link: var(--brand-brown);
+    --separator: var(--border);
+    --danger: var(--destructive);
+    --danger-foreground: var(--destructive-foreground);
+  }
+
+  .dark,
+  [data-theme="dark"] {
+    color-scheme: dark;
+
+    /* LA ESPERANZA brand constants */
+    --brand-brown: #2a110e;
+    --brand-rose-gold: #c9976a;
+    --brand-ivory: #f7f0e8;
+
+    /* Shared base tokens (shadcn/ui + HeroUI v3) */
+    --background: var(--brand-brown);
+    --foreground: var(--brand-ivory);
+    --accent: var(--brand-rose-gold);
+    --accent-foreground: var(--brand-brown);
+    --border: #522e28;
+    --radius: 0.5rem;
+
+    /* shadcn/ui tokens */
+    --primary: var(--brand-rose-gold);
+    --primary-foreground: var(--brand-brown);
+    --secondary: #43221d;
+    --secondary-foreground: var(--brand-ivory);
+    --card: #361915;
+    --card-foreground: var(--brand-ivory);
+    --popover: #361915;
+    --popover-foreground: var(--brand-ivory);
+    --muted: #43221d;
+    --muted-foreground: #d4c3b4;
+    --destructive: #d92d20;
+    --destructive-foreground: var(--brand-ivory);
+    --input: #522e28;
+    --ring: var(--brand-rose-gold);
+
+    /* HeroUI v3 tokens aligned to the same brand palette */
+    --surface: #361915;
+    --surface-foreground: var(--brand-ivory);
+    --surface-secondary: #43221d;
+    --surface-secondary-foreground: var(--brand-ivory);
+    --surface-tertiary: #4e2923;
+    --surface-tertiary-foreground: var(--brand-ivory);
+    --overlay: #361915;
+    --overlay-foreground: var(--brand-ivory);
+    --default: #43221d;
+    --default-foreground: var(--brand-ivory);
+    --field-background: #361915;
+    --field-foreground: var(--brand-ivory);
+    --field-placeholder: var(--muted-foreground);
+    --field-border: var(--border);
+    --focus: var(--ring);
+    --link: var(--brand-ivory);
+    --separator: var(--border);
+    --danger: var(--destructive);
+    --danger-foreground: var(--destructive-foreground);
+  }
+
+  /*
+   * Apply .heroui-theme on HeroUI component wrappers so HeroUI's internal
+   * text-muted / var(--muted) references resolve to muted text rather than
+   * shadcn/ui's muted background surface.
+   */
+  .heroui-theme {
+    --muted: var(--muted-foreground);
+  }
+
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-serif);
+  }
+}
