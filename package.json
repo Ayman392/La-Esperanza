@@ -1,0 +1,21 @@
+{
+  "name": "la-esperanza",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client -c blue,magenta \"npm run dev --workspace=server\" \"npm run dev --workspace=client\"",
+    "build": "npm run build --workspace=server && npm run build --workspace=client",
+    "start": "concurrently -n server,client -c blue,magenta \"npm run start --workspace=server\" \"npm run start --workspace=client\"",
+    "lint": "npm run lint --workspace=server && npm run lint --workspace=client",
+    "typecheck": "npm run typecheck --workspace=server && npm run typecheck --workspace=client"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "eslint": "^9.0.0",
+    "typescript": "~6.0.3"
+  }
+}
