@@ -1,11 +1,76 @@
-import express, { type ErrorRequestHandler } from "express";
+import { toNodeHandler } from "better-auth/node";
+import express, {
+  type ErrorRequestHandler,
+  type RequestHandler,
+} from "express";
 import helmet from "helmet";
+import { auth } from "./auth/auth.js";
 import { env } from "./config/env.js";
+import {
+  blockOwnerTwoFactorDisable,
+  requireOwner,
+  requireTrustedOrigin,
+  type AuthenticatedOwner,
+} from "./middleware/auth.js";
+import { createAuthRateLimiters } from "./middleware/rate-limit.js";
 
-export function createApp() {
+export interface CreateAppOptions {
+  trustProxyHops?: number;
+}
+
+function createClientIpSanitizer(trustProxyHops: number): RequestHandler {
+  return (req, _res, next) => {
+    // Express resolves req.ip using app.get("trust proxy") (trustProxyHops).
+    // Always overwrite x-internal-client-ip so clients cannot spoof Better Auth's IP tracking.
+    const verifiedIp = req.ip ?? req.socket.remoteAddress ?? "";
+    req.headers["x-internal-client-ip"] = verifiedIp;
+
+    if (trustProxyHops === 0) {
+      delete req.headers["x-forwarded-for"];
+      delete req.headers["x-real-ip"];
+      delete req.headers["cf-connecting-ip"];
+      delete req.headers["true-client-ip"];
+      delete req.headers["forwarded"];
+    }
+
+    next();
+  };
+}
+
+/**
+ * Parses JSON strictly for POST /api/auth/sign-in/email so the per-email rate
+ * limiter can inspect the normalized email, then drops content-length so
+ * better-call cleanly reconstructs the request body stream for Better Auth.
+ */
+const parseLoginJsonBody: RequestHandler = (req, res, next) => {
+  express.json({ limit: "16kb" })(req, res, (err) => {
+    if (err) {
+      next(err);
+      return;
+    }
+    if (
+      typeof req.body === "object" &&
+      req.body !== null &&
+      "email" in req.body &&
+      typeof (req.body as { email?: unknown }).email === "string"
+    ) {
+      (req.body as { email: string }).email = (
+        req.body as { email: string }
+      ).email
+        .trim()
+        .toLowerCase();
+    }
+    delete req.headers["content-length"];
+    next();
+  });
+};
+
+export function createApp(options: CreateAppOptions = {}) {
   const app = express();
+  const trustProxyHops = options.trustProxyHops ?? env.TRUST_PROXY_HOPS;
 
   app.disable("x-powered-by");
+  app.set("trust proxy", trustProxyHops);
 
   app.use(
     helmet({
@@ -20,6 +85,22 @@ export function createApp() {
     }),
   );
 
+  const { loginIpRateLimiter, loginEmailRateLimiter, twoFactorRateLimiter } =
+    createAuthRateLimiters();
+
+  // Mount IP sanitization, CSRF origin check, rate limiters, and Better Auth
+  // BEFORE global express.json() so non-login auth routes stream raw bodies cleanly.
+  app.use("/api/auth", createClientIpSanitizer(trustProxyHops), requireTrustedOrigin);
+  app.post("/api/auth/two-factor/disable", blockOwnerTwoFactorDisable);
+  app.post(
+    "/api/auth/sign-in/email",
+    loginIpRateLimiter,
+    parseLoginJsonBody,
+    loginEmailRateLimiter,
+  );
+  app.post("/api/auth/two-factor/*splat", twoFactorRateLimiter);
+  app.all("/api/auth/*splat", toNodeHandler(auth));
+
   app.use(express.json({ limit: "100kb" }));
 
   app.get("/api/health", (_req, res) => {
@@ -28,6 +109,13 @@ export function createApp() {
       service: "la-esperanza-api",
       timestamp: new Date().toISOString(),
     });
+  });
+
+  app.use("/api/admin", requireTrustedOrigin, requireOwner);
+
+  app.get("/api/admin/me", (_req, res) => {
+    const owner = res.locals.owner as AuthenticatedOwner;
+    res.status(200).json({ user: owner });
   });
 
   app.use((_req, res) => {

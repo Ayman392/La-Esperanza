@@ -1,5 +1,6 @@
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
+import { disconnectPrisma } from "./db/prisma.js";
 
 const app = createApp();
 
@@ -10,7 +11,9 @@ const server = app.listen(env.PORT, () => {
 function shutdown(signal: NodeJS.Signals) {
   console.log(`Received ${signal}, shutting down API server...`);
   server.close(() => {
-    process.exit(0);
+    void disconnectPrisma().finally(() => {
+      process.exit(0);
+    });
   });
 }
 
