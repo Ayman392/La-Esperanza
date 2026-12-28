@@ -27,3 +27,7 @@ Next.js `rewrites()` forwards `/api/*` requests to the Express server **without*
   - `BETTER_AUTH_URL` and `CLIENT_ORIGIN` use the exact production `https://` origin
   - `DATABASE_URL` uses Neon's **pooled** endpoint; `DIRECT_URL` uses Neon's **direct** endpoint for `db:migrate:deploy`
 - Run `npm run db:migrate:deploy --workspace=server` and `npm run db:seed --workspace=server` during deployment; never reset the production database.
+
+## 4. Demo Data Cleanup
+
+- Before launch, open `/admin/reviews` (or check the `Review` table) and confirm **all demo reviews (`isDemo = true`) have been deleted** so only genuine customer testimonials appear on the storefront. Do not run `db:seed:demo-reviews` in production.
