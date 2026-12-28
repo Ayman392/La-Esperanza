@@ -1,6 +1,7 @@
 import AdminDashboardView from "@/components/admin/admin-dashboard-view";
 import AdminErrorState from "@/components/admin/admin-error-state";
 import { checkAdminSession } from "@/lib/admin-auth";
+import { fetchAdminStockSummaryServer } from "@/lib/admin-stock-api";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
@@ -12,7 +13,10 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminDashboardPage() {
-  const session = await checkAdminSession();
+  const [session, stockSummaryRes] = await Promise.all([
+    checkAdminSession(),
+    fetchAdminStockSummaryServer(),
+  ]);
 
   if (session.status === "error") {
     return <AdminErrorState message={session.message} />;
@@ -24,5 +28,10 @@ export default async function AdminDashboardPage() {
     redirect("/admin/login");
   }
 
-  return <AdminDashboardView />;
+  const lowStockCount =
+    stockSummaryRes.status === "ok"
+      ? stockSummaryRes.summary.lowStockCount
+      : null;
+
+  return <AdminDashboardView liveLowStockCount={lowStockCount} />;
 }

@@ -245,7 +245,13 @@ function RecentOrdersPanel() {
   );
 }
 
-export default function AdminDashboardView() {
+interface AdminDashboardViewProps {
+  liveLowStockCount: number | null;
+}
+
+export default function AdminDashboardView({
+  liveLowStockCount,
+}: AdminDashboardViewProps) {
   const [period, setPeriod] = useState<DashboardPeriod>("30 days");
   const gridRef = useRef<HTMLDivElement>(null);
 
@@ -407,12 +413,38 @@ export default function AdminDashboardView() {
             tone="coral"
             value={stats.pendingDeliveries}
           />
-          <AdminMetricCard
-            detail={stats.lowStockDetail}
-            icon={<TriangleAlert />}
-            title="Low stock"
-            value={stats.lowStock}
-          />
+          <Link
+            aria-label="View low stock items in Stock"
+            className="grid"
+            href="/admin/stock?lowStockOnly=true"
+          >
+            {liveLowStockCount !== null ? (
+              <AdminMetricCard
+                detail={
+                  liveLowStockCount === 0
+                    ? "Live · all sizes healthy"
+                    : "Live · active sizes at/below limit"
+                }
+                icon={<TriangleAlert />}
+                title="Low stock"
+                tone={liveLowStockCount > 0 ? "coral" : undefined}
+                value={liveLowStockCount}
+              />
+            ) : (
+              <article className="gd-metric" data-gd-enter>
+                <div className="gd-metric-head">
+                  <span>Low stock</span>
+                  <span aria-hidden="true" className="gd-metric-icon">
+                    <TriangleAlert />
+                  </span>
+                </div>
+                <strong className="gd-metric-value">—</strong>
+                <div className="gd-metric-caption">
+                  <span>Could not load live count</span>
+                </div>
+              </article>
+            )}
+          </Link>
         </div>
 
         <Panel
