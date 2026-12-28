@@ -25,6 +25,7 @@
 @theme inline {
   /* Brand palette utilities */
   --color-brand-brown: var(--brand-brown);
+  --color-shop-brown: var(--shop-brown);
   --color-brand-rose-gold: var(--brand-rose-gold);
   --color-brand-ivory: var(--brand-ivory);
 
@@ -69,6 +70,7 @@
 
     /* LA ESPERANZA brand constants */
     --brand-brown: #2a110e;
+    --shop-brown: #27110d;
     --brand-rose-gold: #c9976a;
     --brand-ivory: #f7f0e8;
 
@@ -124,6 +126,7 @@
 
     /* LA ESPERANZA brand constants */
     --brand-brown: #2a110e;
+    --shop-brown: #27110d;
     --brand-rose-gold: #c9976a;
     --brand-ivory: #f7f0e8;
 

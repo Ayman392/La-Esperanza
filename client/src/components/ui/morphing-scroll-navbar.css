@@ -1,0 +1,351 @@
+.msn-progress {
+  --msn-accent: var(--brand-rose-gold);
+  --msn-highlight: color-mix(in srgb, var(--brand-rose-gold) 70%, var(--brand-ivory));
+  position: fixed;
+  z-index: 101;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--msn-accent), var(--msn-highlight));
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  will-change: transform;
+}
+
+.msn-nav {
+  --msn-paper: var(--shop-brown);
+  --msn-surface: color-mix(in srgb, var(--shop-brown) 84%, var(--brand-ivory) 9%);
+  --msn-ink: var(--brand-ivory);
+  --msn-muted: color-mix(in srgb, var(--brand-ivory) 76%, transparent);
+  --msn-line: color-mix(in srgb, var(--brand-rose-gold) 45%, transparent);
+  --msn-accent: var(--brand-rose-gold);
+  --msn-focus: var(--brand-ivory);
+  position: fixed;
+  z-index: 100;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  padding: 0 20px;
+  pointer-events: none;
+  font-family: var(--font-sans);
+  color: var(--msn-ink);
+}
+
+.msn-nav * {
+  box-sizing: border-box;
+}
+
+.msn-nav :where(a) {
+  color: inherit;
+  text-decoration: none;
+}
+
+.msn-nav :where(a, button):focus-visible {
+  outline: 2px solid var(--msn-focus);
+  outline-offset: 3px;
+}
+
+.msn-shell {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  width: 100%;
+  max-width: 1180px;
+  height: 68px;
+  margin-top: 0;
+  padding: 0 12px 0 20px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  background: transparent;
+  transition:
+    max-width 0.5s cubic-bezier(0.34, 1.32, 0.5, 1),
+    height 0.38s cubic-bezier(0.34, 1.2, 0.5, 1),
+    margin-top 0.38s ease,
+    padding 0.38s ease,
+    background-color 0.3s ease,
+    border-color 0.3s ease,
+    box-shadow 0.4s ease;
+}
+
+.msn-nav.is-floating .msn-shell {
+  max-width: 960px;
+  height: 58px;
+  margin-top: 12px;
+  padding: 0 10px 0 18px;
+  border-color: color-mix(in srgb, var(--msn-accent) 42%, transparent);
+  background: color-mix(in srgb, var(--msn-paper) 80%, transparent);
+  -webkit-backdrop-filter: saturate(170%) blur(16px);
+  backdrop-filter: saturate(170%) blur(16px);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--msn-accent) 24%, transparent) inset,
+    0 14px 40px -20px rgb(0 0 0 / 75%);
+}
+
+.msn-nav.is-compact .msn-shell {
+  max-width: 560px;
+  height: 52px;
+}
+
+/* Restore links if a keyboard user tabs into the compact navbar */
+.msn-nav.is-compact:focus-within .msn-shell {
+  max-width: 960px;
+  height: 58px;
+}
+
+.msn-brand {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--msn-ink);
+  border-radius: 6px;
+  transition:
+    font-size 0.38s cubic-bezier(0.34, 1.2, 0.5, 1),
+    gap 0.38s ease,
+    transform 0.18s ease;
+}
+
+.msn-logo-mark {
+  display: block;
+  height: 32px;
+  width: auto;
+  flex: none;
+  object-fit: contain;
+  transition: height 0.38s cubic-bezier(0.34, 1.2, 0.5, 1);
+}
+
+.msn-brand:hover {
+  transform: translateY(-1px);
+}
+
+.msn-nav.is-compact .msn-brand {
+  font-size: 19px;
+  gap: 7px;
+}
+
+.msn-nav.is-compact .msn-logo-mark {
+  height: 26px;
+}
+
+.msn-links {
+  display: flex;
+  gap: 28px;
+  max-width: 640px;
+  overflow: hidden;
+  opacity: 1;
+  transition:
+    max-width 0.45s cubic-bezier(0.34, 1.2, 0.5, 1),
+    opacity 0.28s ease,
+    transform 0.3s ease,
+    gap 0.35s ease;
+}
+
+.msn-nav.is-compact .msn-links {
+  max-width: 0;
+  gap: 0;
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+}
+
+.msn-nav.is-compact:focus-within .msn-links {
+  max-width: 640px;
+  gap: 28px;
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.msn-links a {
+  position: relative;
+  color: var(--msn-muted);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  padding: 4px 0;
+  border-radius: 4px;
+  transition: color 0.15s ease;
+}
+
+.msn-links a::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--msn-accent);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.msn-links a:hover,
+.msn-links a[aria-current="page"] {
+  color: var(--msn-ink);
+}
+
+.msn-links a:hover::after,
+.msn-links a[aria-current="page"]::after {
+  transform: scaleX(1);
+}
+
+.msn-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.msn-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 18px;
+  border: 1px solid var(--msn-line);
+  border-radius: 9px;
+  background: var(--msn-surface);
+  color: var(--msn-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    height 0.38s ease,
+    font-size 0.38s ease,
+    padding 0.38s ease,
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.18s ease,
+    box-shadow 0.22s ease;
+}
+
+.msn-button svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+.msn-button:hover {
+  background: color-mix(in srgb, var(--msn-accent) 22%, var(--msn-paper));
+  border-color: color-mix(in srgb, var(--msn-accent) 72%, transparent);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px -17px rgb(0 0 0 / 70%);
+}
+
+.msn-button:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.msn-icon-button {
+  width: 42px;
+  padding: 0;
+}
+
+.msn-nav.is-compact .msn-button {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 12.5px;
+}
+
+.msn-nav.is-compact .msn-icon-button {
+  width: 36px;
+  padding: 0;
+}
+
+.msn-menu-button {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .msn-links {
+    display: none;
+  }
+  .msn-menu-button {
+    display: inline-flex;
+  }
+  .msn-nav.is-floating .msn-shell {
+    max-width: 680px;
+  }
+  .msn-nav.is-compact .msn-shell,
+  .msn-nav.is-compact:focus-within .msn-shell {
+    max-width: 520px;
+  }
+}
+
+@media (max-width: 560px) {
+  .msn-nav {
+    padding: 0 12px;
+  }
+  .msn-shell,
+  .msn-nav.is-floating .msn-shell,
+  .msn-nav.is-compact .msn-shell,
+  .msn-nav.is-compact:focus-within .msn-shell {
+    gap: 8px;
+    height: 60px;
+    padding: 0 6px 0 10px;
+  }
+  .msn-nav.is-floating .msn-shell,
+  .msn-nav.is-compact .msn-shell,
+  .msn-nav.is-compact:focus-within .msn-shell {
+    height: 52px;
+  }
+  .msn-brand,
+  .msn-nav.is-compact .msn-brand {
+    gap: 6px;
+    font-size: clamp(14px, 4.3vw, 20px);
+    letter-spacing: 0.06em;
+  }
+  .msn-logo-mark,
+  .msn-nav.is-compact .msn-logo-mark {
+    height: 24px;
+  }
+  .msn-actions {
+    gap: 6px;
+  }
+  .msn-signup {
+    display: none;
+  }
+  .msn-button,
+  .msn-nav.is-compact .msn-button {
+    height: 38px;
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+  .msn-nav.is-floating .msn-button,
+  .msn-nav.is-compact .msn-button {
+    height: 36px;
+  }
+  .msn-icon-button,
+  .msn-nav.is-compact .msn-icon-button {
+    width: 38px;
+    padding: 0;
+  }
+  .msn-nav.is-floating .msn-icon-button,
+  .msn-nav.is-compact .msn-icon-button {
+    width: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msn-nav *,
+  .msn-shell,
+  .msn-progress {
+    transition-duration: 0.01ms !important;
+  }
+}
