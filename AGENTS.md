@@ -16,6 +16,7 @@ The full requirements are in `docs/PRD.md`. Read it before planning any feature.
 - Next.js (App Router) with TypeScript in strict mode
 - Tailwind CSS with shadcn/ui and HeroUI. Never use DaisyUI.
 - Use shadcn/ui by default, HeroUI only where it adds something shadcn/ui lacks
+- `@import "@heroui/styles";` is temporarily removed from `client/src/app/globals.css` while no HeroUI components are in use; restore it before adding any HeroUI component
 - Wrap HeroUI components with `.heroui-theme` so HeroUI's `--muted` text token maps to `--muted-foreground` without conflicting with shadcn/ui's muted background surface
 - PostgreSQL (hosted on Neon) with Prisma ORM; change the schema only through Prisma migrations
 
