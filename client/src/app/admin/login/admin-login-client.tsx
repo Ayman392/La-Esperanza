@@ -6,7 +6,7 @@ import AuthForm, {
   type AuthFormValues,
 } from "@/components/auth-form";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 interface SignInResponse {
   twoFactorRedirect?: boolean;
@@ -27,11 +27,6 @@ interface AdminMeResponse {
   };
 }
 
-interface NextStepNotice {
-  title: string;
-  message: string;
-}
-
 async function parseJsonSafely<T>(response: Response): Promise<T | null> {
   try {
     return (await response.json()) as T;
@@ -47,14 +42,6 @@ export default function AdminLoginClient() {
   const [fieldErrors, setFieldErrors] = useState<
     AuthFormFieldErrors | undefined
   >(undefined);
-  const [notice, setNotice] = useState<NextStepNotice | null>(null);
-  const noticeRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (notice) {
-      noticeRef.current?.focus();
-    }
-  }, [notice]);
 
   const handleSubmit = async (values: AuthFormValues) => {
     const trimmedEmail = values.email.trim();
@@ -77,7 +64,6 @@ export default function AdminLoginClient() {
     setStatus("submitting");
     setError(undefined);
     setFieldErrors(undefined);
-    setNotice(null);
 
     try {
       const signInRes = await fetch("/api/auth/sign-in/email", {
@@ -154,11 +140,8 @@ export default function AdminLoginClient() {
         return;
       }
 
-      setNotice({
-        title: "Signed in",
-        message: "Owner session verified. Admin dashboard screen is not connected yet.",
-      });
       setStatus("success");
+      router.replace("/admin");
     } catch {
       setError("Network error. Please check your connection and try again.");
       setStatus("error");
@@ -170,19 +153,6 @@ export default function AdminLoginClient() {
       description="Sign in with your Owner email and password."
       error={error}
       fieldErrors={fieldErrors}
-      footer={
-        notice ? (
-          <div
-            className="mt-4 rounded-lg border border-accent bg-secondary/60 px-4 py-3 font-sans text-foreground text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-            ref={noticeRef}
-            role="status"
-            tabIndex={-1}
-          >
-            <p className="font-semibold text-foreground">{notice.title}</p>
-            <p className="mt-1 text-muted-foreground">{notice.message}</p>
-          </div>
-        ) : null
-      }
       heading="LA ESPERANZA Admin"
       mode="sign-in"
       onSubmit={handleSubmit}

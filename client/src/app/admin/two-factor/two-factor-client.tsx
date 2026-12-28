@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/input-otp";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -35,6 +36,7 @@ async function parseJsonSafely<T>(response: Response): Promise<T | null> {
 }
 
 export default function TwoFactorClient() {
+  const router = useRouter();
   const uid = useId();
   const errorRef = useRef<HTMLDivElement>(null);
 
@@ -141,6 +143,7 @@ export default function TwoFactorClient() {
       }
 
       setVerified(true);
+      router.replace("/admin");
     } catch {
       setError("Network error. Please check your connection and try again.");
     } finally {

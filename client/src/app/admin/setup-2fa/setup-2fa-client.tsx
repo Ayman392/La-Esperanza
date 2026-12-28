@@ -128,7 +128,7 @@ export default function SetupTwoFactorClient() {
         if (cancelled) return;
 
         if (res.ok && data?.user?.twoFactorEnabled) {
-          setStage("already-enabled");
+          router.replace("/admin");
           return;
         }
 
@@ -341,6 +341,7 @@ export default function SetupTwoFactorClient() {
       }
 
       setStage("complete");
+      router.replace("/admin");
     } catch {
       setError("Network error. Please check your connection and try again.");
     } finally {
