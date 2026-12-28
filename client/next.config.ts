@@ -4,6 +4,19 @@ const apiServerUrl = (
   process.env.API_SERVER_URL ?? "http://localhost:4000"
 ).replace(/\/$/, "");
 
+const rawCloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim() ?? "";
+const cloudinaryCloudName = /^[a-zA-Z0-9_-]+$/.test(rawCloudName)
+  ? rawCloudName
+  : "";
+
+const cloudinaryImgSrc = cloudinaryCloudName
+  ? `https://res.cloudinary.com/${cloudinaryCloudName}/`
+  : "https://res.cloudinary.com";
+
+const cloudinaryPathname = cloudinaryCloudName
+  ? `/${cloudinaryCloudName}/**`
+  : "/**";
+
 const isProduction = process.env.NODE_ENV === "production";
 
 const contentSecurityPolicy = [
@@ -12,7 +25,7 @@ const contentSecurityPolicy = [
   "form-action 'self'",
   "frame-ancestors 'none'",
   "object-src 'none'",
-  "img-src 'self' data: blob: https://res.cloudinary.com",
+  `img-src 'self' ${cloudinaryImgSrc}`,
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",
   isProduction
@@ -52,7 +65,7 @@ const nextConfig: NextConfig = {
       {
         protocol: "https",
         hostname: "res.cloudinary.com",
-        pathname: "/**",
+        pathname: cloudinaryPathname,
       },
     ],
   },

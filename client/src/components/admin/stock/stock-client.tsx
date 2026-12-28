@@ -41,6 +41,7 @@ import type {
   AdminStockVariantRow,
   StockMovementType,
 } from "@/lib/admin-stock-api";
+import { triggerPublicProductsRevalidate } from "@/lib/revalidate-public-products";
 
 interface StockClientProps {
   initialOverview: AdminStockOverviewResponse;
@@ -800,7 +801,10 @@ export default function StockClient({
           onClose={() => setFillModalVariantId(null)}
           onSaved={async () => {
             setFillModalVariantId(null);
-            await refreshAll();
+            await Promise.all([
+              refreshAll(),
+              triggerPublicProductsRevalidate(),
+            ]);
           }}
           variants={overview.items}
         />
@@ -811,7 +815,10 @@ export default function StockClient({
           onClose={() => setAdjustModalRow(null)}
           onSaved={async () => {
             setAdjustModalRow(null);
-            await refreshAll();
+            await Promise.all([
+              refreshAll(),
+              triggerPublicProductsRevalidate(),
+            ]);
           }}
           row={adjustModalRow}
         />

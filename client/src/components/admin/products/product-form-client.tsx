@@ -24,6 +24,7 @@ import type {
   ProductFormPayload,
   VariantSize,
 } from "@/lib/admin-products-api";
+import { triggerPublicProductsRevalidate } from "@/lib/revalidate-public-products";
 import NotesTagInput from "./notes-tag-input";
 import PhotoUploadPicker from "./photo-upload-picker";
 
@@ -250,6 +251,7 @@ export default function ProductFormClient({
         return;
       }
 
+      await triggerPublicProductsRevalidate();
       router.push("/admin/products");
       router.refresh();
     } catch {

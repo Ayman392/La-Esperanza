@@ -20,6 +20,7 @@ import type {
   PerfumeGender,
   VariantSize,
 } from "@/lib/admin-products-api";
+import { triggerPublicProductsRevalidate } from "@/lib/revalidate-public-products";
 
 interface ProductsListClientProps {
   initialData: AdminProductListResponse;
@@ -118,6 +119,7 @@ export default function ProductsListClient({
         } | null;
         throw new Error(body?.error ?? "Could not update product status.");
       }
+      await triggerPublicProductsRevalidate();
       await fetchList({ q: query, gender, status, page });
     } catch (err) {
       setError(
