@@ -1,8 +1,10 @@
 "use client";
 
-import { X } from "lucide-react";
+import { ArrowRight, Check, ShoppingBag, X } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useShopBag } from "@/components/shop/shop-bag-provider";
 import {
   buildWhatsAppOrderHref,
   formatBdt,
@@ -10,6 +12,7 @@ import {
   getDefaultDialogVariant,
   type PublicProduct,
 } from "@/lib/public-products";
+import { MAX_BAG_ITEM_QTY } from "@/lib/shop-bag";
 
 interface StorefrontProductDialogProps {
   product: PublicProduct;
@@ -32,11 +35,17 @@ export function StorefrontProductDialog({
   onClose,
 }: StorefrontProductDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const { addItem } = useShopBag();
   const defaultVariant = getDefaultDialogVariant(product);
   const [selectedVariantId, setSelectedVariantId] = useState<string>(
     defaultVariant?.id ?? "",
   );
   const [showAlternatePhoto, setShowAlternatePhoto] = useState(false);
+  const [bagFeedback, setBagFeedback] = useState<{
+    variantId: string;
+    quantity: number;
+    capped: boolean;
+  } | null>(null);
 
   useEffect(() => {
     const element = dialogRef.current;
@@ -217,7 +226,10 @@ export function StorefrontProductDialog({
                     <button
                       aria-pressed={variant.id === selectedVariant.id}
                       key={variant.id}
-                      onClick={() => setSelectedVariantId(variant.id)}
+                      onClick={() => {
+                        setSelectedVariantId(variant.id);
+                        setBagFeedback(null);
+                      }}
                       type="button"
                     >
                       {variant.sizeLabel}
@@ -227,16 +239,74 @@ export function StorefrontProductDialog({
               </>
             ) : null}
 
-            {whatsappHref ? (
+            {selectedVariant && isSelectedInStock ? (
+              <div className="cutline-cta-stack">
+                <button
+                  className="cutline-bag-cta"
+                  onClick={() => {
+                    const result = addItem(selectedVariant.id, 1);
+                    setBagFeedback({
+                      variantId: selectedVariant.id,
+                      quantity: result.quantity,
+                      capped: result.capped,
+                    });
+                  }}
+                  type="button"
+                >
+                  {bagFeedback?.variantId === selectedVariant.id ? (
+                    <>
+                      <Check aria-hidden="true" />
+                      Added to Bag ({bagFeedback.quantity})
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingBag aria-hidden="true" />
+                      Add to Bag
+                    </>
+                  )}
+                </button>
+
+                {bagFeedback?.variantId === selectedVariant.id ? (
+                  <div className="cutline-bag-feedback" role="status">
+                    <span>
+                      {bagFeedback.capped
+                        ? `Maximum ${MAX_BAG_ITEM_QTY} per size reached.`
+                        : "Ready for checkout."}
+                    </span>
+                    <Link
+                      className="cutline-checkout-link"
+                      href="/checkout"
+                      onClick={handleClose}
+                    >
+                      <span>Checkout</span>
+                      <ArrowRight aria-hidden="true" />
+                    </Link>
+                  </div>
+                ) : null}
+
+                {whatsappHref ? (
+                  <a
+                    className="cutline-whatsapp-cta"
+                    data-secondary="true"
+                    href={whatsappHref}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    <WhatsAppButtonIcon />
+                    Order on WhatsApp
+                  </a>
+                ) : null}
+              </div>
+            ) : whatsappHref ? (
               <a
                 className="cutline-whatsapp-cta"
-                data-restock={isSelectedInStock ? "false" : "true"}
+                data-restock="true"
                 href={whatsappHref}
                 rel="noopener noreferrer"
                 target="_blank"
               >
                 <WhatsAppButtonIcon />
-                {isSelectedInStock ? "Order on WhatsApp" : "Ask about restock"}
+                Ask about restock
               </a>
             ) : (
               <p className="cutline-whatsapp-unavailable" role="status">

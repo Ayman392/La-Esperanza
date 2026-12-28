@@ -1,0 +1,118 @@
+.le-checkout,
+.le-checkout-select-content {
+  color-scheme: dark;
+
+  /* Scoped checkout surfaces derived from LA ESPERANZA brand tokens */
+  --co-page: var(--shop-brown);
+  --co-card: color-mix(in srgb, var(--shop-brown) 86%, var(--brand-ivory) 8%);
+  --co-surface: color-mix(in srgb, var(--shop-brown) 93%, var(--brand-ivory) 3%);
+  --co-surface-hover: color-mix(in srgb, var(--brand-rose-gold) 14%, var(--co-card));
+  --co-surface-active: color-mix(in srgb, var(--brand-rose-gold) 18%, var(--co-card));
+  --co-border: color-mix(in srgb, var(--brand-rose-gold) 30%, transparent);
+  --co-border-strong: color-mix(in srgb, var(--brand-rose-gold) 68%, transparent);
+  --co-ink: var(--brand-ivory);
+  --co-muted: color-mix(in srgb, var(--brand-ivory) 78%, var(--brand-rose-gold) 22%);
+  --co-placeholder: color-mix(in srgb, var(--brand-ivory) 58%, var(--brand-rose-gold) 16%);
+  --co-error: #ffaba3;
+  --co-error-surface: color-mix(in srgb, #b42318 24%, var(--co-card));
+  --co-error-border: color-mix(in srgb, #ffaba3 52%, transparent);
+
+  /* Override shadcn semantic tokens strictly within the checkout scope */
+  --background: var(--co-page);
+  --foreground: var(--co-ink);
+  --card: var(--co-card);
+  --card-foreground: var(--co-ink);
+  --popover: var(--co-card);
+  --popover-foreground: var(--co-ink);
+  --primary: var(--brand-rose-gold);
+  --primary-foreground: var(--brand-brown);
+  --secondary: color-mix(in srgb, var(--brand-rose-gold) 18%, var(--co-card));
+  --secondary-foreground: var(--co-ink);
+  --muted: var(--co-surface);
+  --muted-foreground: var(--co-muted);
+  --accent: var(--co-surface-hover);
+  --accent-foreground: var(--co-ink);
+  --border: var(--co-border);
+  --input: var(--co-border);
+  --ring: var(--brand-rose-gold);
+  --destructive: #d92d20;
+  --destructive-foreground: var(--co-ink);
+}
+
+.le-checkout-input {
+  background-color: var(--co-surface);
+  border-color: var(--co-border);
+  color: var(--co-ink);
+}
+
+.le-checkout-input::placeholder {
+  color: var(--co-placeholder);
+  opacity: 1;
+}
+
+.le-checkout-input:focus-visible {
+  border-color: var(--brand-rose-gold);
+}
+
+.le-checkout-input[aria-invalid="true"] {
+  border-color: var(--co-error-border);
+}
+
+/* Keep browser autofill dark with ivory text and rose-gold border */
+.le-checkout input:-webkit-autofill,
+.le-checkout input:-webkit-autofill:hover,
+.le-checkout input:-webkit-autofill:focus,
+.le-checkout input:-webkit-autofill:active {
+  -webkit-text-fill-color: var(--co-ink);
+  caret-color: var(--co-ink);
+  -webkit-box-shadow: 0 0 0 1000px var(--co-surface) inset;
+  box-shadow: 0 0 0 1000px var(--co-surface) inset;
+  border-color: var(--co-border-strong);
+  transition: background-color 9999s ease-out 0s;
+}
+
+.le-checkout-select-trigger {
+  background-color: var(--co-surface);
+  border-color: var(--co-border);
+  color: var(--co-ink);
+}
+
+.le-checkout-select-trigger[data-placeholder] {
+  color: var(--co-placeholder);
+}
+
+.le-checkout-select-content {
+  background-color: var(--co-card);
+  border-color: var(--co-border-strong);
+  color: var(--co-ink);
+}
+
+.le-checkout-option {
+  background-color: var(--co-surface);
+  border-color: var(--co-border);
+}
+
+.le-checkout-option:hover {
+  background-color: var(--co-surface-hover);
+  border-color: var(--co-border-strong);
+}
+
+.le-checkout-option[data-selected="true"] {
+  background-color: var(--co-surface-active);
+  border-color: var(--brand-rose-gold);
+}
+
+.le-checkout-summary-box {
+  background-color: var(--co-surface);
+  border-color: var(--co-border);
+}
+
+.le-checkout-error-text {
+  color: var(--co-error);
+}
+
+.le-checkout-error-banner {
+  background-color: var(--co-error-surface);
+  border-color: var(--co-error-border);
+  color: var(--co-ink);
+}

@@ -943,6 +943,69 @@
   color: var(--page);
 }
 
+.cutline-cta-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cutline button.cutline-bag-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 16px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+  transition: filter 0.16s ease;
+}
+
+.cutline button.cutline-bag-cta:hover {
+  filter: brightness(1.08);
+}
+
+.cutline button.cutline-bag-cta svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+.cutline-bag-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--brand-rose-gold) 45%, transparent);
+  background: color-mix(in srgb, var(--brand-rose-gold) 12%, var(--surface));
+  font-size: 0.82rem;
+  color: var(--ink);
+}
+
+.cutline-checkout-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.cutline-checkout-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cutline-checkout-link svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
 .cutline-whatsapp-cta {
   display: flex;
   align-items: center;
@@ -962,12 +1025,14 @@
   filter: brightness(1.08);
 }
 
+.cutline-whatsapp-cta[data-secondary="true"],
 .cutline-whatsapp-cta[data-restock="true"] {
   background: var(--surface);
   color: var(--ink);
   border: 1px solid var(--accent);
 }
 
+.cutline-whatsapp-cta[data-secondary="true"]:hover,
 .cutline-whatsapp-cta[data-restock="true"]:hover {
   background: color-mix(in srgb, var(--brand-rose-gold) 20%, var(--surface));
 }

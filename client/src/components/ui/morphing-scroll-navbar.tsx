@@ -1,10 +1,11 @@
 "use client";
 
-import { Menu } from "lucide-react";
+import { Menu, ShoppingBag } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { useShopBag } from "@/components/shop/shop-bag-provider";
 import {
   Sheet,
   SheetContent,
@@ -82,10 +83,18 @@ function MorphingScrollNavbarView({
   pathname,
   genderParam,
 }: MorphingScrollNavbarViewProps) {
+  const { totalCount, hydrated } = useShopBag();
   const [atTop, setAtTop] = useState(true);
   const [direction, setDirection] = useState<"up" | "down">("up");
   const [progress, setProgress] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
+
+  const visibleBagCount = hydrated ? totalCount : 0;
+  const bagBadgeLabel = visibleBagCount > 99 ? "99+" : String(visibleBagCount);
+  const bagAriaLabel =
+    visibleBagCount > 0
+      ? `Shopping bag, ${visibleBagCount} ${visibleBagCount === 1 ? "item" : "items"}`
+      : "Shopping bag";
 
   useEffect(() => {
     let lastY = window.scrollY;
@@ -155,6 +164,20 @@ function MorphingScrollNavbarView({
           </div>
 
           <div className="msn-actions">
+            <Link
+              aria-current={pathname === "/checkout" ? "page" : undefined}
+              aria-label={bagAriaLabel}
+              className="msn-button msn-icon-button msn-bag-button"
+              href="/checkout"
+            >
+              <ShoppingBag aria-hidden="true" />
+              {visibleBagCount > 0 ? (
+                <span aria-hidden="true" className="msn-bag-badge">
+                  {bagBadgeLabel}
+                </span>
+              ) : null}
+            </Link>
+
             <Link
               aria-current={pathname === "/sign-in" ? "page" : undefined}
               className="msn-button"
@@ -231,6 +254,27 @@ function MorphingScrollNavbarView({
                       </Link>
                     );
                   })}
+
+                  <Link
+                    aria-current={pathname === "/checkout" ? "page" : undefined}
+                    className={`flex min-h-11 items-center justify-between rounded-xl border px-4 py-2.5 font-sans text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ivory ${
+                      pathname === "/checkout"
+                        ? "border-brand-rose-gold bg-brand-rose-gold/18 text-brand-ivory"
+                        : "border-transparent text-brand-ivory/80 hover:border-brand-rose-gold/35 hover:bg-brand-ivory/5 hover:text-brand-ivory"
+                    }`}
+                    href="/checkout"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      <ShoppingBag aria-hidden="true" className="size-4" />
+                      <span>Bag &amp; Checkout</span>
+                    </span>
+                    {visibleBagCount > 0 ? (
+                      <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-brand-rose-gold px-1.5 py-0.5 text-[11px] font-bold text-brand-brown tabular-nums">
+                        {bagBadgeLabel}
+                      </span>
+                    ) : null}
+                  </Link>
                 </nav>
 
                 <div className="mt-auto grid grid-cols-2 gap-2 border-t border-brand-rose-gold/30 p-4">
