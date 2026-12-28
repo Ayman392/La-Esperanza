@@ -1,8 +1,6 @@
 "use client";
 
 import "@fontsource-variable/manrope";
-import { useGSAP } from "@gsap/react";
-import { gsap } from "gsap";
 import {
   Bell,
   ChevronRight,
@@ -26,10 +24,9 @@ import type { AdminOwner } from "@/lib/admin-auth";
 import { ADMIN_NAV_ITEMS, findAdminNavItem } from "./admin-nav";
 import "./admin-shell.css";
 
-gsap.registerPlugin(useGSAP);
-
 interface AdminShellProps {
   owner: AdminOwner;
+  sessionNeedsRefresh: boolean;
   children: ReactNode;
 }
 
@@ -209,7 +206,11 @@ function QuickActionsDialog({
 
 type ModalKind = "search" | "notifications" | null;
 
-export default function AdminShell({ owner, children }: AdminShellProps) {
+export default function AdminShell({
+  owner,
+  sessionNeedsRefresh,
+  children,
+}: AdminShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const currentNav = findAdminNavItem(pathname);
@@ -220,63 +221,24 @@ export default function AdminShell({ owner, children }: AdminShellProps) {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const refreshAttemptedRef = useRef(false);
 
-  // Sync sliding session refresh on browser mount through the /api proxy so any
-  // refreshed Set-Cookie from Better Auth is delivered directly to the browser.
+  // Only call browser /api/admin/me when the server reports the session is past
+  // its 24h refresh window, so refreshed Set-Cookie reaches the browser without
+  // extra DB queries on fresh sessions.
   useEffect(() => {
+    if (!sessionNeedsRefresh || refreshAttemptedRef.current) return;
+    refreshAttemptedRef.current = true;
     void fetch("/api/admin/me", {
       method: "GET",
       credentials: "same-origin",
       cache: "no-store",
     }).catch(() => undefined);
-  }, []);
+  }, [sessionNeedsRefresh]);
 
   useEffect(() => {
     scrollAreaRef.current?.scrollTo({ top: 0 });
   }, [pathname]);
-
-  // Entrance animation for secondary pages (Dashboard runs its own full timeline
-  // with counters, bar growth, and period transitions).
-  useGSAP(
-    () => {
-      if (pathname === "/admin") return;
-      const layer = contentRef.current;
-      if (!layer) return;
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        return;
-      }
-
-      gsap.set(layer, { clearProps: "opacity,filter" });
-      const timeline = gsap.timeline({ defaults: { ease: "power3.out" } });
-      timeline.fromTo(
-        layer,
-        { opacity: 0.55, filter: "blur(5px)" },
-        {
-          opacity: 1,
-          filter: "blur(0px)",
-          clearProps: "opacity,filter",
-          duration: 0.32,
-        },
-        0,
-      );
-      const cards = layer.querySelectorAll("[data-gd-enter]");
-      if (cards.length > 0) {
-        timeline.from(
-          cards,
-          {
-            y: 18,
-            opacity: 0,
-            stagger: 0.045,
-            duration: 0.5,
-            clearProps: "transform,opacity",
-          },
-          0.035,
-        );
-      }
-    },
-    { scope: contentRef, dependencies: [pathname], revertOnUpdate: true },
-  );
 
   const handleSignOut = async () => {
     if (signingOut) return;
@@ -394,7 +356,7 @@ export default function AdminShell({ owner, children }: AdminShellProps) {
           <Dock activeHref={currentNav.href} side />
           <main className="gd-stage">
             <div className="gd-stage-scroll" ref={scrollAreaRef}>
-              <div className="gd-content" key={pathname} ref={contentRef}>
+              <div className="gd-content" key={pathname}>
                 {children}
               </div>
             </div>
@@ -403,7 +365,9 @@ export default function AdminShell({ owner, children }: AdminShellProps) {
         </div>
 
         <footer className="gd-footer">
-          <span>Sample data</span>
+          <span>
+            {pathname === "/admin" ? "Sample data" : "LA ESPERANZA Admin"}
+          </span>
         </footer>
       </div>
 

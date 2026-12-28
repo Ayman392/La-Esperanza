@@ -1,5 +1,6 @@
 @import "tailwindcss";
-@import "@heroui/styles";
+/* HeroUI styles intentionally omitted until a HeroUI component is used (saves ~450 KB raw CSS).
+ * Restore `@import "@heroui/styles";` here before using any HeroUI component (see AGENTS.md). */
 
 @custom-variant dark (&:is(.dark *, [data-theme="dark"] *));
 
@@ -36,7 +37,15 @@
     Georgia, serif;
   --font-bengali: var(--font-noto-sans-bengali), ui-sans-serif, sans-serif;
 
-  /* shadcn/ui semantic tokens (non-overlapping with HeroUI @theme inline) */
+  /* Shared semantic tokens */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+
+  /* shadcn/ui semantic tokens */
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);

@@ -25,5 +25,12 @@ export default async function ProtectedAdminLayout({
     redirect("/admin/login");
   }
 
-  return <AdminShell owner={session.owner}>{children}</AdminShell>;
+  return (
+    <AdminShell
+      owner={session.owner}
+      sessionNeedsRefresh={session.sessionNeedsRefresh}
+    >
+      {children}
+    </AdminShell>
+  );
 }

@@ -10,7 +10,7 @@ export interface AdminOwner {
 }
 
 export type AdminSessionResult =
-  | { status: "ok"; owner: AdminOwner }
+  | { status: "ok"; owner: AdminOwner; sessionNeedsRefresh: boolean }
   | { status: "unauthenticated" }
   | { status: "needs-2fa-setup" }
   | { status: "forbidden" }
@@ -19,6 +19,7 @@ export type AdminSessionResult =
 interface AdminMePayload {
   code?: string;
   user?: AdminOwner;
+  sessionNeedsRefresh?: boolean;
 }
 
 const API_SERVER_URL = (
@@ -75,7 +76,11 @@ export const checkAdminSession = cache(
       }
 
       if (response.ok && payload?.user) {
-        return { status: "ok", owner: payload.user };
+        return {
+          status: "ok",
+          owner: payload.user,
+          sessionNeedsRefresh: payload.sessionNeedsRefresh === true,
+        };
       }
 
       return {

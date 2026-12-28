@@ -268,28 +268,16 @@ export default function AdminDashboardView() {
         return;
       }
 
-      const animate = gsap.timeline({ defaults: { ease: "power3.out" } });
+      const animate = gsap.timeline({ defaults: { ease: "power2.out" } });
       animate.fromTo(
         layer,
-        { opacity: 0.55, filter: "blur(5px)" },
+        { opacity: 0 },
         {
           opacity: 1,
-          filter: "blur(0px)",
-          clearProps: "opacity,filter",
-          duration: 0.32,
+          clearProps: "opacity",
+          duration: 0.15,
         },
         0,
-      );
-      animate.from(
-        "[data-gd-enter]",
-        {
-          y: 18,
-          opacity: 0,
-          stagger: 0.045,
-          duration: 0.5,
-          clearProps: "transform,opacity",
-        },
-        0.035,
       );
 
       const bars = layer.querySelectorAll(".gd-stack-bar");
@@ -298,15 +286,15 @@ export default function AdminDashboardView() {
       if (bars.length > 0) {
         animate.from(
           bars,
-          { scaleY: 0, stagger: 0.034, duration: 0.46, clearProps: "transform" },
-          0.17,
+          { scaleY: 0, stagger: 0.025, duration: 0.32, clearProps: "transform" },
+          0.05,
         );
       }
       if (meters.length > 0) {
         animate.from(
           meters,
-          { scaleX: 0, duration: 0.58, stagger: 0.045, clearProps: "transform" },
-          0.18,
+          { scaleX: 0, duration: 0.36, clearProps: "transform" },
+          0.06,
         );
       }
 
@@ -319,12 +307,12 @@ export default function AdminDashboardView() {
           counter,
           {
             value,
-            duration: 0.75,
+            duration: 0.45,
             onUpdate: () => {
               el.textContent = format(counter.value);
             },
           },
-          0.09 + index * 0.02,
+          0.04 + index * 0.015,
         );
       });
     },

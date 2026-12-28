@@ -1,7 +1,7 @@
-import AdminEmptyPanel from "@/components/admin/admin-empty-panel";
 import AdminErrorState from "@/components/admin/admin-error-state";
-import AdminPageHeader from "@/components/admin/admin-page-header";
+import ProductsListClient from "@/components/admin/products/products-list-client";
 import { checkAdminSession } from "@/lib/admin-auth";
+import { fetchAdminProductsServer } from "@/lib/admin-products-api";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
@@ -12,7 +12,10 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminProductsPage() {
-  const session = await checkAdminSession();
+  const [session, result] = await Promise.all([
+    checkAdminSession(),
+    fetchAdminProductsServer(),
+  ]);
   if (session.status === "error") {
     return <AdminErrorState message={session.message} />;
   }
@@ -23,13 +26,9 @@ export default async function AdminProductsPage() {
     redirect("/admin/login");
   }
 
-  return (
-    <>
-      <AdminPageHeader
-        description="Manage perfumes, sizes, prices, notes, and photos."
-        title="Products"
-      />
-      <AdminEmptyPanel title="No products connected yet" />
-    </>
-  );
+  if (result.status === "error") {
+    return <AdminErrorState message={result.message} />;
+  }
+
+  return <ProductsListClient initialData={result.data} />;
 }
