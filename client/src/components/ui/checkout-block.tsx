@@ -8,6 +8,11 @@ import {
   CardFooter,
   CardHeader,
 } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  CheckoutPaymentReview,
+  CheckoutPaymentStep,
+} from "@/components/ui/checkout-payment-step";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -24,6 +29,11 @@ import {
   isValidOptionalEmail,
   normalizeBangladeshPhone,
 } from "@/lib/bd-districts";
+import {
+  INITIAL_PAYMENT_STATE,
+  type CheckoutPaymentState,
+  type PaymentAccounts,
+} from "@/lib/checkout-payment";
 import type { PublicDeliverySettings } from "@/lib/public-delivery";
 import { formatBdt, type PublicProduct } from "@/lib/public-products";
 import {
@@ -38,6 +48,8 @@ import {
   Check,
   ChevronLeft,
   CreditCard,
+  Info,
+  Lock,
   Mail,
   MapPin,
   Minus,
@@ -70,6 +82,7 @@ export interface CheckoutShippingForm {
 
 export interface CheckoutProps {
   deliverySettings: PublicDeliverySettings;
+  accounts: PaymentAccounts;
 }
 
 interface ShippingErrors {
@@ -306,7 +319,10 @@ function OrderSummaryCard({
   );
 }
 
-export default function Checkout({ deliverySettings }: CheckoutProps) {
+export default function Checkout({
+  deliverySettings,
+  accounts,
+}: CheckoutProps) {
   const { entries, hydrated, updateQuantity, removeItem } = useShopBag();
 
   const [catalog, setCatalog] = useState<PublicProduct[]>([]);
@@ -315,7 +331,7 @@ export default function Checkout({ deliverySettings }: CheckoutProps) {
   >("idle");
   const [catalogError, setCatalogError] = useState<string | null>(null);
 
-  const [currentStep, setCurrentStep] = useState<1 | 2>(1);
+  const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [shippingForm, setShippingForm] = useState<CheckoutShippingForm>({
     firstName: "",
     lastName: "",
@@ -328,6 +344,11 @@ export default function Checkout({ deliverySettings }: CheckoutProps) {
   });
   const [deliveryArea, setDeliveryArea] =
     useState<CheckoutDeliveryArea>("INSIDE_DHAKA");
+  const [paymentState, setPaymentState] = useState<CheckoutPaymentState>(
+    INITIAL_PAYMENT_STATE,
+  );
+  const [agreeToTerms, setAgreeToTerms] = useState(false);
+  const [previewNoticeOpen, setPreviewNoticeOpen] = useState(false);
   const [touched, setTouched] = useState<
     Partial<Record<keyof CheckoutShippingForm, boolean>>
   >({});
@@ -952,26 +973,65 @@ export default function Checkout({ deliverySettings }: CheckoutProps) {
                   </Button>
                 </CardFooter>
               </Card>
+            ) : currentStep === 2 ? (
+              /* Step 2: Payment Information */
+              <CheckoutPaymentStep
+                accounts={accounts}
+                deliveryFeeBdt={deliveryBdt}
+                isOutsideDhaka={deliveryArea === "OUTSIDE_DHAKA"}
+                onBack={() => {
+                  setPreviewNoticeOpen(false);
+                  setCurrentStep(1);
+                }}
+                onChange={(next) => {
+                  setPreviewNoticeOpen(false);
+                  setPaymentState(next);
+                }}
+                onContinue={() => {
+                  setPreviewNoticeOpen(false);
+                  setCurrentStep(3);
+                }}
+                requireAdvanceOutsideDhaka={
+                  deliverySettings.requireAdvanceOutsideDhaka
+                }
+                subtotalBdt={subtotalBdt}
+                value={paymentState}
+              />
             ) : (
-              /* Step 2: Payment Handoff Pause */
+              /* Step 3: Review Your Order */
               <Card className="flex flex-col gap-6">
                 <CardHeader>
                   <h2 className="flex items-center gap-2 font-serif text-2xl font-semibold text-foreground">
-                    <CreditCard
+                    <Check
                       aria-hidden="true"
                       className="size-5 text-primary"
                     />
-                    Payment
+                    Review Your Order
                   </h2>
                 </CardHeader>
 
-                <CardContent className="flex flex-col gap-5">
-                  <div className="le-checkout-summary-box rounded-lg border p-4">
-                    <p className="text-xs font-semibold tracking-wider text-primary uppercase">
-                      Shipping Details Confirmed
-                    </p>
-                    <div className="mt-2.5 flex flex-col gap-1 text-sm text-foreground">
-                      <p className="font-medium">
+                <CardContent className="flex flex-col gap-6">
+                  {/* Shipping Address Review */}
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-foreground">
+                        Shipping Address
+                      </h3>
+                      <Button
+                        className="h-auto px-2 py-1 text-xs text-primary hover:bg-accent hover:text-primary"
+                        onClick={() => {
+                          setPreviewNoticeOpen(false);
+                          setCurrentStep(1);
+                        }}
+                        size="sm"
+                        type="button"
+                        variant="ghost"
+                      >
+                        Edit
+                      </Button>
+                    </div>
+                    <div className="le-checkout-summary-box flex flex-col gap-1 rounded-lg border p-3.5 text-sm">
+                      <p className="font-medium text-foreground">
                         {shippingForm.firstName.trim()}{" "}
                         {shippingForm.lastName.trim()}
                       </p>
@@ -996,32 +1056,116 @@ export default function Checkout({ deliverySettings }: CheckoutProps) {
                     </div>
                   </div>
 
+                  {/* Payment Method Review */}
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-foreground">
+                        Payment Method
+                      </h3>
+                      <Button
+                        className="h-auto px-2 py-1 text-xs text-primary hover:bg-accent hover:text-primary"
+                        onClick={() => {
+                          setPreviewNoticeOpen(false);
+                          setCurrentStep(2);
+                        }}
+                        size="sm"
+                        type="button"
+                        variant="ghost"
+                      >
+                        Edit
+                      </Button>
+                    </div>
+                    <CheckoutPaymentReview
+                      deliveryFeeBdt={deliveryBdt}
+                      isOutsideDhaka={deliveryArea === "OUTSIDE_DHAKA"}
+                      requireAdvanceOutsideDhaka={
+                        deliverySettings.requireAdvanceOutsideDhaka
+                      }
+                      state={paymentState}
+                      subtotalBdt={subtotalBdt}
+                    />
+                  </div>
+
+                  {/* Return Policy & Order Terms */}
+                  <div className="flex items-start gap-3 border-t border-border pt-4">
+                    <Checkbox
+                      checked={agreeToTerms}
+                      className="mt-0.5"
+                      id="checkout-agree-terms"
+                      onCheckedChange={(checked) => {
+                        setAgreeToTerms(checked === true);
+                        if (checked !== true) {
+                          setPreviewNoticeOpen(false);
+                        }
+                      }}
+                    />
+                    <Label
+                      className="cursor-pointer text-sm leading-relaxed font-normal text-muted-foreground"
+                      htmlFor="checkout-agree-terms"
+                    >
+                      I confirm my shipping and payment details are accurate and
+                      understand that replacements or refunds apply only to
+                      damaged or wrong items reported within 48 hours with an
+                      unboxing video.
+                    </Label>
+                  </div>
+
+                  {hasUnavailableItems ? (
+                    <div
+                      className="le-checkout-error-banner flex items-start gap-2.5 rounded-lg border p-3.5 text-sm"
+                      role="alert"
+                    >
+                      <AlertTriangle
+                        aria-hidden="true"
+                        className="mt-0.5 size-4 shrink-0 text-[var(--co-error)]"
+                      />
+                      <span>
+                        One or more items in your bag are out of stock or no
+                        longer available. Remove them in the Order Summary
+                        before placing an order.
+                      </span>
+                    </div>
+                  ) : null}
+
                   <div
-                    className="le-checkout-option rounded-lg border p-5"
+                    className="le-checkout-option flex items-start gap-2.5 rounded-lg border p-3.5 text-xs text-muted-foreground sm:text-sm"
                     role="status"
                   >
-                    <p className="font-medium text-foreground">
-                      Payment section will be connected next — awaiting payment
-                      component code.
-                    </p>
-                    <p className="mt-1.5 text-sm text-muted-foreground">
-                      Cash on Delivery, bKash, and Nagad payment options and
-                      order submission will appear here once the payment
-                      component is added.
-                    </p>
+                    <Info
+                      aria-hidden="true"
+                      className="mt-0.5 size-4 shrink-0 text-primary"
+                    />
+                    <span>
+                      {previewNoticeOpen
+                        ? "Order submission connects in the next step — this is a preview only and no order was placed."
+                        : "Order submission connects in the next step. Placing orders will activate once the checkout API is connected."}
+                    </span>
                   </div>
                 </CardContent>
 
-                <CardFooter className="flex justify-between">
+                <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
                   <Button
-                    className="flex items-center gap-2"
-                    onClick={() => setCurrentStep(1)}
+                    className="flex items-center gap-2 border-border bg-transparent text-foreground hover:bg-accent hover:text-foreground"
+                    onClick={() => {
+                      setPreviewNoticeOpen(false);
+                      setCurrentStep(2);
+                    }}
                     size="lg"
                     type="button"
                     variant="outline"
                   >
                     <ChevronLeft aria-hidden="true" className="size-4" />
-                    Back to Shipping
+                    Back
+                  </Button>
+                  <Button
+                    className="flex items-center gap-2"
+                    disabled={!agreeToTerms || hasUnavailableItems}
+                    onClick={() => setPreviewNoticeOpen(true)}
+                    size="lg"
+                    type="button"
+                  >
+                    <Lock aria-hidden="true" className="size-4" />
+                    Place Order · {formatBdt(totalBdt)} (Preview)
                   </Button>
                 </CardFooter>
               </Card>

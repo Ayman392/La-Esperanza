@@ -75,12 +75,17 @@ const BD_PHONE_REGEX = /^01[3-9]\d{8}$/;
 /**
  * Normalizes a Bangladesh mobile number into canonical 11-digit 01XXXXXXXXX
  * format, or returns null when invalid.
+ * Accepts 01712345678, 01712-345678, +8801712345678, 8801712345678, or 008801712345678.
  */
 export function normalizeBangladeshPhone(raw: string): string | null {
-  const digits = raw.replace(/[\s\-()]/g, "").replace(/^\+/, "");
-  const normalized = digits.startsWith("880")
-    ? `0${digits.slice(3)}`
-    : digits;
+  const digits = raw.replace(/\D/g, "");
+  let normalized = digits;
+
+  if (digits.startsWith("880") && digits.length === 13) {
+    normalized = digits.slice(2);
+  } else if (digits.startsWith("00880") && digits.length === 15) {
+    normalized = digits.slice(4);
+  }
 
   return BD_PHONE_REGEX.test(normalized) ? normalized : null;
 }

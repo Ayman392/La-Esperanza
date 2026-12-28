@@ -54,7 +54,8 @@
   border-color: var(--brand-rose-gold);
 }
 
-.le-checkout-input[aria-invalid="true"] {
+.le-checkout-input[aria-invalid="true"],
+.le-checkout .checkout-input[aria-invalid="true"] {
   border-color: var(--co-error-border);
 }
 
