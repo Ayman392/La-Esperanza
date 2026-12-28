@@ -15,6 +15,7 @@
     "db:migrate:deploy": "prisma migrate deploy",
     "db:migrate:test": "tsx src/scripts/migrate-test-db.ts",
     "db:seed": "tsx --env-file-if-exists=.env prisma/seed.ts",
+    "db:seed:demo-reviews": "tsx --env-file-if-exists=.env prisma/seed-demo-reviews.ts",
     "auth:create-owner": "tsx --env-file-if-exists=.env src/scripts/create-owner.ts",
     "auth:reset-owner": "tsx --env-file-if-exists=.env src/scripts/reset-owner.ts"
   },

@@ -129,6 +129,7 @@ enum AuditEntityType {
   CUSTOMER
   STORE_SETTINGS
   USER
+  REVIEW
 }
 
 model User {
@@ -246,6 +247,7 @@ model Product {
   updatedAt     DateTime      @updatedAt
 
   variants ProductVariant[]
+  reviews  Review[]
 
   @@index([isActive, gender])
   @@index([name])
@@ -531,4 +533,25 @@ model AuditLog {
   @@index([entityType, entityId, createdAt])
   @@index([actorUserId, createdAt])
   @@index([createdAt])
+}
+
+model Review {
+  id          String   @id @default(cuid())
+  quote       String
+  authorName  String
+  authorMeta  String?
+  rating      Int?
+  productId   String?
+  imageUrl    String?
+  isPublished Boolean  @default(true)
+  isDemo      Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([isPublished, sortOrder, createdAt])
+  @@index([isDemo])
+  @@index([productId])
 }

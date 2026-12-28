@@ -16,6 +16,8 @@ import { createAuthRateLimiters } from "./middleware/rate-limit.js";
 import { createAdminProductsRouter } from "./products/admin-products-router.js";
 import type { PhotoUploader } from "./products/product-storage.js";
 import { createPublicProductsRouter } from "./products/public-products-router.js";
+import { createAdminReviewsRouter } from "./reviews/admin-reviews-router.js";
+import { createPublicReviewsRouter } from "./reviews/public-reviews-router.js";
 import { createPublicDeliveryRouter } from "./settings/public-delivery-router.js";
 import { createAdminStockRouter } from "./stock/admin-stock-router.js";
 
@@ -24,6 +26,7 @@ export interface CreateAppOptions {
   photoUploader?: PhotoUploader;
   publicProductsRateLimitMax?: number;
   publicDeliveryRateLimitMax?: number;
+  publicReviewsRateLimitMax?: number;
 }
 
 function createClientIpSanitizer(trustProxyHops: number): RequestHandler {
@@ -137,6 +140,15 @@ export function createApp(options: CreateAppOptions = {}) {
     }),
   );
 
+  app.use(
+    "/api/reviews",
+    createPublicReviewsRouter({
+      ...(options.publicReviewsRateLimitMax !== undefined
+        ? { rateLimitMax: options.publicReviewsRateLimitMax }
+        : {}),
+    }),
+  );
+
   app.use("/api/admin", (_req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
     next();
@@ -154,6 +166,7 @@ export function createApp(options: CreateAppOptions = {}) {
     createAdminProductsRouter({ photoUploader: options.photoUploader }),
   );
   app.use("/api/admin/stock", createAdminStockRouter());
+  app.use("/api/admin/reviews", createAdminReviewsRouter());
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });
