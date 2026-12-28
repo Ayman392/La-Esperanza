@@ -9,7 +9,9 @@ import {
   useRef,
   useState,
 } from "react";
+import type { PublicDeliverySettings } from "@/lib/public-delivery";
 import type { PublicProduct } from "@/lib/public-products";
+import { HowToOrder } from "./how-to-order";
 import "./knockout-storefront.css";
 import { StorefrontFooter } from "./storefront-footer";
 import { buildIntroBottleSlides, StorefrontIntro } from "./storefront-intro";
@@ -26,6 +28,7 @@ type IntroPhase = "pending" | "stacking" | "entering" | "ready";
 
 export interface KnockoutStorefrontProps {
   products: PublicProduct[];
+  deliverySettings?: PublicDeliverySettings;
   catalogError?: boolean;
 }
 
@@ -50,6 +53,7 @@ function chunkSpreads(items: PublicProduct[]): PublicProduct[][] {
 
 export function KnockoutStorefront({
   products,
+  deliverySettings,
   catalogError = false,
 }: KnockoutStorefrontProps) {
   const introSlides = useMemo(
@@ -267,6 +271,8 @@ export function KnockoutStorefront({
                       </>
                     )}
                   </section>
+
+                  <HowToOrder delivery={deliverySettings} />
                 </main>
 
                 <StorefrontFooter
