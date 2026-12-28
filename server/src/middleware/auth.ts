@@ -109,9 +109,17 @@ export const blockOwnerTwoFactorDisable: RequestHandler = async (
  */
 export const requireOwner: RequestHandler = async (req, res, next) => {
   try {
-    const session = await auth.api.getSession({
-      headers: fromNodeHeaders(req.headers),
-    });
+    const disableRefresh = req.query.disableRefresh === "true";
+    const { response: session, headers: authHeaders } =
+      await auth.api.getSession({
+        headers: fromNodeHeaders(req.headers),
+        query: disableRefresh ? { disableRefresh: true } : undefined,
+        returnHeaders: true,
+      });
+
+    for (const cookie of authHeaders.getSetCookie()) {
+      res.append("Set-Cookie", cookie);
+    }
 
     if (!session) {
       res.status(401).json({
