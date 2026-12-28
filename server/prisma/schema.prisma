@@ -298,17 +298,19 @@ model Batch {
 }
 
 model StockMovement {
-  id            String            @id @default(cuid())
-  variantId     String
-  batchId       String?
-  orderId       String?
-  orderItemId   String?
-  type          StockMovementType
-  quantityDelta Int
-  reservedDelta Int               @default(0)
-  reason        String?
-  createdById   String?
-  createdAt     DateTime          @default(now())
+  id              String            @id @default(cuid())
+  variantId       String
+  batchId         String?
+  orderId         String?
+  orderItemId     String?
+  type            StockMovementType
+  quantityDelta   Int
+  reservedDelta   Int               @default(0)
+  reason          String?
+  idempotencyKey  String?           @unique
+  idempotencyHash String?
+  createdById     String?
+  createdAt       DateTime          @default(now())
 
   variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
   batch     Batch?         @relation(fields: [batchId], references: [id], onDelete: Restrict)

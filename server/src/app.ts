@@ -15,6 +15,7 @@ import {
 import { createAuthRateLimiters } from "./middleware/rate-limit.js";
 import { createAdminProductsRouter } from "./products/admin-products-router.js";
 import type { PhotoUploader } from "./products/product-storage.js";
+import { createAdminStockRouter } from "./stock/admin-stock-router.js";
 
 export interface CreateAppOptions {
   trustProxyHops?: number;
@@ -130,6 +131,7 @@ export function createApp(options: CreateAppOptions = {}) {
     "/api/admin/products",
     createAdminProductsRouter({ photoUploader: options.photoUploader }),
   );
+  app.use("/api/admin/stock", createAdminStockRouter());
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });
