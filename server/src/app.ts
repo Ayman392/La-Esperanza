@@ -16,12 +16,14 @@ import { createAuthRateLimiters } from "./middleware/rate-limit.js";
 import { createAdminProductsRouter } from "./products/admin-products-router.js";
 import type { PhotoUploader } from "./products/product-storage.js";
 import { createPublicProductsRouter } from "./products/public-products-router.js";
+import { createPublicDeliveryRouter } from "./settings/public-delivery-router.js";
 import { createAdminStockRouter } from "./stock/admin-stock-router.js";
 
 export interface CreateAppOptions {
   trustProxyHops?: number;
   photoUploader?: PhotoUploader;
   publicProductsRateLimitMax?: number;
+  publicDeliveryRateLimitMax?: number;
 }
 
 function createClientIpSanitizer(trustProxyHops: number): RequestHandler {
@@ -122,6 +124,15 @@ export function createApp(options: CreateAppOptions = {}) {
     createPublicProductsRouter({
       ...(options.publicProductsRateLimitMax !== undefined
         ? { rateLimitMax: options.publicProductsRateLimitMax }
+        : {}),
+    }),
+  );
+
+  app.use(
+    "/api/settings/delivery",
+    createPublicDeliveryRouter({
+      ...(options.publicDeliveryRateLimitMax !== undefined
+        ? { rateLimitMax: options.publicDeliveryRateLimitMax }
         : {}),
     }),
   );
