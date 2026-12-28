@@ -15,11 +15,13 @@ import {
 import { createAuthRateLimiters } from "./middleware/rate-limit.js";
 import { createAdminProductsRouter } from "./products/admin-products-router.js";
 import type { PhotoUploader } from "./products/product-storage.js";
+import { createPublicProductsRouter } from "./products/public-products-router.js";
 import { createAdminStockRouter } from "./stock/admin-stock-router.js";
 
 export interface CreateAppOptions {
   trustProxyHops?: number;
   photoUploader?: PhotoUploader;
+  publicProductsRateLimitMax?: number;
 }
 
 function createClientIpSanitizer(trustProxyHops: number): RequestHandler {
@@ -114,6 +116,15 @@ export function createApp(options: CreateAppOptions = {}) {
       timestamp: new Date().toISOString(),
     });
   });
+
+  app.use(
+    "/api/products",
+    createPublicProductsRouter({
+      ...(options.publicProductsRateLimitMax !== undefined
+        ? { rateLimitMax: options.publicProductsRateLimitMax }
+        : {}),
+    }),
+  );
 
   app.use("/api/admin", (_req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
