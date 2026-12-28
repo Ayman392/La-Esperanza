@@ -312,8 +312,21 @@ export function useStorefrontShopMotion(
           };
           window.addEventListener("hashchange", onHashChange);
 
+          let refreshFrame = 0;
+          const scheduleRefresh = () => {
+            if (refreshFrame) return;
+            refreshFrame = window.requestAnimationFrame(() => {
+              refreshFrame = 0;
+              ScrollTrigger.refresh();
+            });
+          };
+          const resizeObserver = new ResizeObserver(scheduleRefresh);
+          resizeObserver.observe(content);
+
           return () => {
             cancelAnimationFrame(deepLink);
+            if (refreshFrame) cancelAnimationFrame(refreshFrame);
+            resizeObserver.disconnect();
             window.removeEventListener("hashchange", onHashChange);
             stage.removeEventListener("click", followCollection);
             delete wrapper.dataset.smoothed;

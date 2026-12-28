@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Boxes,
   LayoutDashboard,
+  MessageSquareQuote,
   Package,
   Receipt,
   ShoppingBag,
@@ -67,6 +68,14 @@ export const ADMIN_NAV_ITEMS: readonly [AdminNavItem, ...AdminNavItem[]] = [
     description: "Record business expenses, courier charges, and partner payouts.",
     prompt: "Review this month's shop expenses.",
     icon: Receipt,
+  },
+  {
+    href: "/admin/reviews",
+    label: "Reviews",
+    short: "Reviews",
+    description: "Manage storefront testimonials, publish status, and demo reviews.",
+    prompt: "Review published testimonials and demo items.",
+    icon: MessageSquareQuote,
   },
 ] as const;
 

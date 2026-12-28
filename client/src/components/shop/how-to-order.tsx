@@ -231,7 +231,7 @@ export function HowToOrder({
     <section
       aria-labelledby="how-to-order-heading"
       className={cn(
-        "mt-16 md:mt-24 flex flex-col md:flex-row items-center justify-between min-h-0 md:min-h-screen w-full py-14 md:py-24 overflow-x-clip transition-colors duration-500",
+        "mt-16 md:mt-24 flex flex-col md:flex-row items-center justify-between min-h-0 w-full py-14 md:py-24 overflow-x-clip transition-colors duration-500",
         "bg-shop-brown text-brand-ivory",
         className,
       )}

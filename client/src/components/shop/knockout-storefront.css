@@ -1,7 +1,7 @@
 .cutline {
   --page: var(--shop-brown);
   --ink: var(--brand-ivory);
-  --muted: color-mix(in srgb, var(--brand-ivory) 76%, var(--brand-rose-gold) 12%);
+  --muted: color-mix(in srgb, var(--brand-ivory) 82%, var(--brand-rose-gold) 18%);
   --line: color-mix(in srgb, var(--brand-rose-gold) 36%, transparent);
   --surface: #341813;
   --product: #311611;
@@ -60,7 +60,21 @@
   margin-inline: auto;
 }
 
+.cutline-shop-outer,
+.cutline-shop-inner,
+.cutline-shop {
+  background: var(--page);
+  color: var(--ink);
+  min-height: 100dvh;
+}
+
+.cutline-scroll-frame {
+  background: var(--page);
+}
+
 .cutline-scroll-content {
+  background: var(--page);
+  min-height: 100dvh;
   padding-top: var(--nav-height);
   padding-bottom: calc(84px + env(safe-area-inset-bottom));
 }
@@ -456,7 +470,7 @@
 
 /* Closing footer */
 .cutline-footer {
-  margin-top: clamp(96px, 14vw, 240px);
+  margin-top: clamp(64px, 9vw, 140px);
 }
 
 .cutline-footer-main {
@@ -520,7 +534,7 @@
   border-top: 1px solid var(--line);
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--muted);
+  color: var(--ink);
 }
 
 .cutline-footer-bottom :is(a, button) {
