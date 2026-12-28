@@ -13,9 +13,12 @@ import {
   type AuthenticatedOwner,
 } from "./middleware/auth.js";
 import { createAuthRateLimiters } from "./middleware/rate-limit.js";
+import { createAdminProductsRouter } from "./products/admin-products-router.js";
+import type { PhotoUploader } from "./products/product-storage.js";
 
 export interface CreateAppOptions {
   trustProxyHops?: number;
+  photoUploader?: PhotoUploader;
 }
 
 function createClientIpSanitizer(trustProxyHops: number): RequestHandler {
@@ -111,12 +114,22 @@ export function createApp(options: CreateAppOptions = {}) {
     });
   });
 
+  app.use("/api/admin", (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    next();
+  });
   app.use("/api/admin", requireTrustedOrigin, requireOwner);
 
   app.get("/api/admin/me", (_req, res) => {
     const owner = res.locals.owner as AuthenticatedOwner;
-    res.status(200).json({ user: owner });
+    const sessionNeedsRefresh = res.locals.sessionNeedsRefresh === true;
+    res.status(200).json({ user: owner, sessionNeedsRefresh });
   });
+
+  app.use(
+    "/api/admin/products",
+    createAdminProductsRouter({ photoUploader: options.photoUploader }),
+  );
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });

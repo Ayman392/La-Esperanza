@@ -16,6 +16,11 @@ const envSchema = z.object({
     .url("CLIENT_ORIGIN must be a valid URL")
     .transform((url) => url.replace(/\/$/, "")),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
+  CLOUDINARY_CLOUD_NAME: z.string().trim().min(1).optional(),
+  CLOUDINARY_API_KEY: z.string().trim().min(1).optional(),
+  CLOUDINARY_API_SECRET: z.string().trim().min(1).optional(),
+  CLOUDINARY_URL: z.string().trim().min(1).optional(),
+  CLOUDINARY_FOLDER: z.string().trim().min(1).default("la-esperanza/products"),
 });
 
 const parsed = envSchema.safeParse(process.env);

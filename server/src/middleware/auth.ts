@@ -14,6 +14,19 @@ export interface AuthenticatedOwner {
 }
 
 const SAFE_HTTP_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+const SESSION_EXPIRES_IN_MS = 7 * 24 * 60 * 60 * 1000;
+const SESSION_UPDATE_AGE_MS = 24 * 60 * 60 * 1000;
+const SESSION_REFRESH_REMAINING_THRESHOLD_MS =
+  SESSION_EXPIRES_IN_MS - SESSION_UPDATE_AGE_MS;
+
+function isSessionDueForRefresh(expiresAt: Date | string): boolean {
+  const expiresMs =
+    expiresAt instanceof Date
+      ? expiresAt.getTime()
+      : new Date(expiresAt).getTime();
+  if (!Number.isFinite(expiresMs)) return false;
+  return expiresMs - Date.now() <= SESSION_REFRESH_REMAINING_THRESHOLD_MS;
+}
 
 function extractRequestOrigin(
   originHeader: string | undefined,
@@ -129,19 +142,18 @@ export const requireOwner: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        isActive: true,
-        twoFactorEnabled: true,
-      },
-    });
+    // Better Auth queries PostgreSQL directly (no cookie cache) and returns fresh
+    // User fields (role, isActive, twoFactorEnabled) configured in auth.ts.
+    const sessionUser = session.user as {
+      id: string;
+      email: string;
+      name: string;
+      role?: string;
+      isActive?: boolean;
+      twoFactorEnabled?: boolean | null;
+    };
 
-    if (!user || !user.isActive) {
+    if (sessionUser.isActive !== true) {
       res.status(403).json({
         error: "Account is inactive",
         code: "ACCOUNT_INACTIVE",
@@ -149,7 +161,7 @@ export const requireOwner: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    if (user.role !== "OWNER") {
+    if (sessionUser.role !== "OWNER") {
       res.status(403).json({
         error: "Owner access required",
         code: "FORBIDDEN",
@@ -157,23 +169,27 @@ export const requireOwner: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    if (!user.twoFactorEnabled) {
+    if (sessionUser.twoFactorEnabled !== true) {
       res.status(403).json({
-        error: "Two-factor authentication setup is required before accessing admin",
+        error:
+          "Two-factor authentication setup is required before accessing admin",
         code: "TWO_FACTOR_SETUP_REQUIRED",
       });
       return;
     }
 
     const authenticatedOwner: AuthenticatedOwner = {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      twoFactorEnabled: user.twoFactorEnabled,
+      id: sessionUser.id,
+      email: sessionUser.email,
+      name: sessionUser.name,
+      role: "OWNER",
+      twoFactorEnabled: true,
     };
 
     res.locals.owner = authenticatedOwner;
+    res.locals.sessionNeedsRefresh = isSessionDueForRefresh(
+      session.session.expiresAt,
+    );
     next();
   } catch (err) {
     next(err);

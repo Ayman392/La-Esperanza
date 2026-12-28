@@ -4,6 +4,12 @@ import { PrismaClient } from "../generated/prisma/client.js";
 
 const adapter = new PrismaPg({
   connectionString: env.DATABASE_URL,
+  min: 2,
+  max: 10,
+  idleTimeoutMillis: 60_000,
+  connectionTimeoutMillis: 10_000,
+  keepAlive: true,
+  allowExitOnIdle: true,
 });
 
 export const prisma = new PrismaClient({ adapter });
