@@ -106,6 +106,12 @@ enum ExpensePayerType {
   BUSINESS_CASH
 }
 
+enum WalletAccountType {
+  PERSONAL
+  MERCHANT
+  AGENT
+}
+
 enum StockMovementType {
   BATCH_FILL
   ORDER_RESERVE
@@ -503,18 +509,22 @@ model Expense {
 }
 
 model StoreSettings {
-  id                         Int      @id @default(1)
-  deliveryInsideDhakaBdt     Int      @default(60)
-  deliveryOutsideDhakaBdt    Int      @default(120)
-  requireAdvanceOutsideDhaka Boolean  @default(true)
-  bundle3x15mlPriceBdt       Int      @default(1099)
-  bundle3x30mlPriceBdt       Int      @default(1999)
-  minStandaloneTesters       Int      @default(3)
-  freeTesterOn3x15mlEnabled  Boolean  @default(true)
-  freeTesterEvery15mlCount   Int      @default(3)
-  freeTesterAppliesToBundle  Boolean  @default(true)
+  id                         Int               @id @default(1)
+  deliveryInsideDhakaBdt     Int               @default(60)
+  deliveryOutsideDhakaBdt    Int               @default(120)
+  requireAdvanceOutsideDhaka Boolean           @default(true)
+  bkashNumber                String?
+  bkashAccountType           WalletAccountType @default(PERSONAL)
+  nagadNumber                String?
+  nagadAccountType           WalletAccountType @default(PERSONAL)
+  bundle3x15mlPriceBdt       Int               @default(1099)
+  bundle3x30mlPriceBdt       Int               @default(1999)
+  minStandaloneTesters       Int               @default(3)
+  freeTesterOn3x15mlEnabled  Boolean           @default(true)
+  freeTesterEvery15mlCount   Int               @default(3)
+  freeTesterAppliesToBundle  Boolean           @default(true)
   updatedById                String?
-  updatedAt                  DateTime @updatedAt
+  updatedAt                  DateTime          @updatedAt
 
   updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
 }

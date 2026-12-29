@@ -23,6 +23,8 @@ import type { PhotoUploader } from "./products/product-storage.js";
 import { createPublicProductsRouter } from "./products/public-products-router.js";
 import { createAdminReviewsRouter } from "./reviews/admin-reviews-router.js";
 import { createPublicReviewsRouter } from "./reviews/public-reviews-router.js";
+import { createAdminSettingsRouter } from "./settings/admin-settings-router.js";
+import { createPublicCheckoutSettingsRouter } from "./settings/public-checkout-settings-router.js";
 import { createPublicDeliveryRouter } from "./settings/public-delivery-router.js";
 import { createAdminStockRouter } from "./stock/admin-stock-router.js";
 
@@ -31,6 +33,7 @@ export interface CreateAppOptions {
   photoUploader?: PhotoUploader;
   publicProductsRateLimitMax?: number;
   publicDeliveryRateLimitMax?: number;
+  publicCheckoutSettingsRateLimitMax?: number;
   publicReviewsRateLimitMax?: number;
   publicCheckoutRateLimitMax?: number;
   publicTrackRateLimitMax?: number;
@@ -149,6 +152,15 @@ export function createApp(options: CreateAppOptions = {}) {
   );
 
   app.use(
+    "/api/settings/checkout",
+    createPublicCheckoutSettingsRouter({
+      ...(options.publicCheckoutSettingsRateLimitMax !== undefined
+        ? { rateLimitMax: options.publicCheckoutSettingsRateLimitMax }
+        : {}),
+    }),
+  );
+
+  app.use(
     "/api/reviews",
     createPublicReviewsRouter({
       ...(options.publicReviewsRateLimitMax !== undefined
@@ -197,6 +209,12 @@ export function createApp(options: CreateAppOptions = {}) {
   );
   app.use("/api/admin/customers", createAdminCustomersRouter());
   app.use("/api/admin/expenses", createAdminExpensesRouter());
+  app.use(
+    "/api/admin/settings",
+    createAdminSettingsRouter({
+      revalidatePublicProducts: options.revalidatePublicProducts,
+    }),
+  );
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });
