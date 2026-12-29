@@ -1,7 +1,8 @@
-import AdminEmptyPanel from "@/components/admin/admin-empty-panel";
 import AdminErrorState from "@/components/admin/admin-error-state";
-import AdminPageHeader from "@/components/admin/admin-page-header";
+import CustomersListClient from "@/components/admin/customers/customers-list-client";
 import { checkAdminSession } from "@/lib/admin-auth";
+import { fetchAdminCustomersServer } from "@/lib/admin-customers-api";
+import { parseAdminCustomersFilters } from "@/lib/admin-customers-types";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
@@ -11,8 +12,21 @@ export const metadata: Metadata = {
   title: "Customers | LA ESPERANZA Admin",
 };
 
-export default async function AdminCustomersPage() {
-  const session = await checkAdminSession();
+interface AdminCustomersPageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function AdminCustomersPage({
+  searchParams,
+}: AdminCustomersPageProps) {
+  const params = await searchParams;
+  const initialFilters = parseAdminCustomersFilters(params);
+
+  const [session, customersResult] = await Promise.all([
+    checkAdminSession(),
+    fetchAdminCustomersServer(initialFilters),
+  ]);
+
   if (session.status === "error") {
     return <AdminErrorState message={session.message} />;
   }
@@ -23,13 +37,14 @@ export default async function AdminCustomersPage() {
     redirect("/admin/login");
   }
 
+  if (customersResult.status === "error") {
+    return <AdminErrorState message={customersResult.message} />;
+  }
+
   return (
-    <>
-      <AdminPageHeader
-        description="View customer records, order history, and dues by phone number."
-        title="Customers"
-      />
-      <AdminEmptyPanel title="No customers connected yet" />
-    </>
+    <CustomersListClient
+      initialData={customersResult.data}
+      initialFilters={initialFilters}
+    />
   );
 }
