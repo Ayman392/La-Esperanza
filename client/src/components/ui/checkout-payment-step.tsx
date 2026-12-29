@@ -38,6 +38,11 @@ import {
   type WalletProvider,
 } from "@/lib/checkout-payment";
 
+export type PaymentServerError = {
+  message: string;
+  field?: "transactionId" | "senderNumber";
+};
+
 type CheckoutPaymentStepProps = {
   value: CheckoutPaymentState;
   onChange: (next: CheckoutPaymentState) => void;
@@ -46,6 +51,8 @@ type CheckoutPaymentStepProps = {
   isOutsideDhaka: boolean;
   requireAdvanceOutsideDhaka: boolean;
   accounts: PaymentAccounts;
+  serverError?: PaymentServerError | null;
+  onClearServerError?: () => void;
   onBack: () => void;
   onContinue: () => void;
 };
@@ -97,6 +104,8 @@ export function CheckoutPaymentStep({
   isOutsideDhaka,
   requireAdvanceOutsideDhaka,
   accounts,
+  serverError = null,
+  onClearServerError,
   onBack,
   onContinue,
 }: CheckoutPaymentStepProps) {
@@ -147,10 +156,20 @@ export function CheckoutPaymentStep({
       ? "e.g. BL72X9K4MQ"
       : "e.g. 72X9K4MQ1A";
 
-  const showSenderError =
-    (submitted || touched.senderNumber) && Boolean(errors.senderNumber);
-  const showTxError =
-    (submitted || touched.transactionId) && Boolean(errors.transactionId);
+  const senderServerError =
+    serverError?.field === "senderNumber" ? serverError.message : undefined;
+  const txServerError =
+    serverError?.field === "transactionId" ? serverError.message : undefined;
+
+  const senderErrorMessage =
+    senderServerError ??
+    (submitted || touched.senderNumber ? errors.senderNumber : undefined);
+  const txErrorMessage =
+    txServerError ??
+    (submitted || touched.transactionId ? errors.transactionId : undefined);
+
+  const showSenderError = Boolean(senderErrorMessage);
+  const showTxError = Boolean(txErrorMessage);
 
   const methodOptions: {
     id: PaymentMethodId;
@@ -188,10 +207,12 @@ export function CheckoutPaymentStep({
   }
 
   function selectMethod(method: PaymentMethodId) {
+    onClearServerError?.();
     onChange({ ...value, method });
   }
 
   function selectAdvanceProvider(provider: WalletProvider) {
+    onClearServerError?.();
     onChange({ ...value, advanceProvider: provider });
   }
 
@@ -227,6 +248,19 @@ export function CheckoutPaymentStep({
       </CardHeader>
 
       <CardContent className="flex flex-col gap-6">
+        {serverError ? (
+          <div
+            className="le-checkout-error-banner flex items-start gap-2.5 rounded-lg border p-3.5 text-sm"
+            role="alert"
+          >
+            <AlertCircle
+              aria-hidden="true"
+              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--co-error)]"
+            />
+            <span>{serverError.message}</span>
+          </div>
+        ) : null}
+
         {/* Payment Method Grid */}
         <div className="flex flex-col gap-3">
           <Label className="text-sm font-medium text-[var(--brand-ivory)]">
@@ -301,7 +335,10 @@ export function CheckoutPaymentStep({
                     ? "border-[var(--brand-rose-gold)] bg-[var(--brand-rose-gold)]/10 text-[var(--brand-ivory)]"
                     : "border-[var(--brand-rose-gold)]/20 bg-[var(--co-surface)] text-[var(--co-muted)] hover:border-[var(--brand-rose-gold)]/55",
                 )}
-                onClick={() => onChange({ ...value, mfsTiming: "FULL" })}
+                onClick={() => {
+                  onClearServerError?.();
+                  onChange({ ...value, mfsTiming: "FULL" });
+                }}
                 role="radio"
                 type="button"
               >
@@ -318,9 +355,10 @@ export function CheckoutPaymentStep({
                     ? "border-[var(--brand-rose-gold)] bg-[var(--brand-rose-gold)]/10 text-[var(--brand-ivory)]"
                     : "border-[var(--brand-rose-gold)]/20 bg-[var(--co-surface)] text-[var(--co-muted)] hover:border-[var(--brand-rose-gold)]/55",
                 )}
-                onClick={() =>
-                  onChange({ ...value, mfsTiming: "ADVANCE_DELIVERY" })
-                }
+                onClick={() => {
+                  onClearServerError?.();
+                  onChange({ ...value, mfsTiming: "ADVANCE_DELIVERY" });
+                }}
                 role="radio"
                 type="button"
               >
@@ -546,9 +584,12 @@ export function CheckoutPaymentStep({
                         onChange({ ...value, senderNumber: normalized });
                       }
                     }}
-                    onChange={(e) =>
-                      onChange({ ...value, senderNumber: e.target.value })
-                    }
+                    onChange={(e) => {
+                      if (serverError?.field === "senderNumber") {
+                        onClearServerError?.();
+                      }
+                      onChange({ ...value, senderNumber: e.target.value });
+                    }}
                     placeholder="01712-345678"
                     type="tel"
                     value={value.senderNumber}
@@ -560,7 +601,7 @@ export function CheckoutPaymentStep({
                     id="payment-sender-error"
                     role="alert"
                   >
-                    {errors.senderNumber}
+                    {senderErrorMessage}
                   </p>
                 ) : null}
               </div>
@@ -600,9 +641,12 @@ export function CheckoutPaymentStep({
                         });
                       }
                     }}
-                    onChange={(e) =>
-                      onChange({ ...value, transactionId: e.target.value })
-                    }
+                    onChange={(e) => {
+                      if (serverError?.field === "transactionId") {
+                        onClearServerError?.();
+                      }
+                      onChange({ ...value, transactionId: e.target.value });
+                    }}
                     placeholder={txPlaceholder}
                     spellCheck={false}
                     type="text"
@@ -615,7 +659,7 @@ export function CheckoutPaymentStep({
                     id="payment-trx-error"
                     role="alert"
                   >
-                    {errors.transactionId}
+                    {txErrorMessage}
                   </p>
                 ) : null}
               </div>

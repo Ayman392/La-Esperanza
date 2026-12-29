@@ -93,7 +93,7 @@
   border-color: var(--co-border);
 }
 
-.le-checkout-option:hover {
+.le-checkout-option:hover:not(:disabled) {
   background-color: var(--co-surface-hover);
   border-color: var(--co-border-strong);
 }
@@ -101,6 +101,11 @@
 .le-checkout-option[data-selected="true"] {
   background-color: var(--co-surface-active);
   border-color: var(--brand-rose-gold);
+}
+
+.le-checkout-option:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
 }
 
 .le-checkout-summary-box {

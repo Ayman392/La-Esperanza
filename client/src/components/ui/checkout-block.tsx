@@ -9,9 +9,11 @@ import {
   CardHeader,
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { CheckoutConfirmation } from "@/components/ui/checkout-confirmation";
 import {
   CheckoutPaymentReview,
   CheckoutPaymentStep,
+  type PaymentServerError,
 } from "@/components/ui/checkout-payment-step";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,12 +25,28 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import { useShopBag } from "@/components/shop/shop-bag-provider";
 import {
   BANGLADESH_DISTRICTS,
   isValidOptionalEmail,
   normalizeBangladeshPhone,
 } from "@/lib/bd-districts";
+import {
+  buildPublicOrderRequestPayload,
+  CheckoutApiError,
+  clearStoredIdempotencyRecord,
+  clearStoredOrderConfirmation,
+  computeCheckoutPayloadFingerprint,
+  readStoredOrderConfirmation,
+  resolveIdempotencyRecord,
+  submitPublicOrder,
+  writeStoredOrderConfirmation,
+  type CheckoutDeliveryArea,
+  type CheckoutShippingInput,
+  type PublicOrderConfirmationOrder,
+  type StoredIdempotencyRecord,
+} from "@/lib/checkout-api";
 import {
   INITIAL_PAYMENT_STATE,
   type CheckoutPaymentState,
@@ -48,7 +66,7 @@ import {
   Check,
   ChevronLeft,
   CreditCard,
-  Info,
+  Loader2,
   Lock,
   Mail,
   MapPin,
@@ -64,21 +82,13 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./checkout-block.css";
 
-export type CheckoutDeliveryArea = "INSIDE_DHAKA" | "OUTSIDE_DHAKA";
+export type { CheckoutDeliveryArea };
+export type CheckoutShippingForm = CheckoutShippingInput;
 
-export interface CheckoutShippingForm {
-  firstName: string;
-  lastName: string;
-  phone: string;
-  email: string;
-  address: string;
-  district: string;
-  thana: string;
-  postCode: string;
-}
+const MAX_CUSTOMER_NOTE_LENGTH = 300;
 
 export interface CheckoutProps {
   deliverySettings: PublicDeliverySettings;
@@ -165,6 +175,7 @@ interface OrderSummaryCardProps {
   deliveryBdt: number;
   deliveryArea: CheckoutDeliveryArea;
   totalBdt: number;
+  disabled?: boolean;
   onUpdateQuantity: (variantId: string, nextQty: number) => void;
   onRemoveItem: (variantId: string) => void;
 }
@@ -175,6 +186,7 @@ function OrderSummaryCard({
   deliveryBdt,
   deliveryArea,
   totalBdt,
+  disabled = false,
   onUpdateQuantity,
   onRemoveItem,
 }: OrderSummaryCardProps) {
@@ -227,7 +239,7 @@ function OrderSummaryCard({
                       <button
                         aria-label={`Decrease quantity of ${label}`}
                         className="le-checkout-option inline-flex size-7 items-center justify-center rounded-md border text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-                        disabled={item.quantity <= 1 || !item.inStock}
+                        disabled={disabled || item.quantity <= 1 || !item.inStock}
                         onClick={() =>
                           onUpdateQuantity(item.variantId, item.quantity - 1)
                         }
@@ -245,7 +257,9 @@ function OrderSummaryCard({
                         aria-label={`Increase quantity of ${label}`}
                         className="le-checkout-option inline-flex size-7 items-center justify-center rounded-md border text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                         disabled={
-                          item.quantity >= MAX_BAG_ITEM_QTY || !item.inStock
+                          disabled ||
+                          item.quantity >= MAX_BAG_ITEM_QTY ||
+                          !item.inStock
                         }
                         onClick={() =>
                           onUpdateQuantity(item.variantId, item.quantity + 1)
@@ -256,7 +270,8 @@ function OrderSummaryCard({
                       </button>
                       <button
                         aria-label={`Remove ${label} from bag`}
-                        className="ml-1 inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                        className="ml-1 inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                        disabled={disabled}
                         onClick={() => onRemoveItem(item.variantId)}
                         type="button"
                       >
@@ -323,13 +338,18 @@ export default function Checkout({
   deliverySettings,
   accounts,
 }: CheckoutProps) {
-  const { entries, hydrated, updateQuantity, removeItem } = useShopBag();
+  const { entries, hydrated, updateQuantity, removeItem, clearBag } =
+    useShopBag();
 
   const [catalog, setCatalog] = useState<PublicProduct[]>([]);
   const [catalogStatus, setCatalogStatus] = useState<
     "idle" | "loading" | "ready" | "error"
   >("idle");
   const [catalogError, setCatalogError] = useState<string | null>(null);
+
+  const [confirmedOrder, setConfirmedOrder] =
+    useState<PublicOrderConfirmationOrder | null>(null);
+  const [receiptChecked, setReceiptChecked] = useState(false);
 
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [shippingForm, setShippingForm] = useState<CheckoutShippingForm>({
@@ -341,6 +361,7 @@ export default function Checkout({
     district: "Dhaka",
     thana: "",
     postCode: "",
+    customerNote: "",
   });
   const [deliveryArea, setDeliveryArea] =
     useState<CheckoutDeliveryArea>("INSIDE_DHAKA");
@@ -348,13 +369,52 @@ export default function Checkout({
     INITIAL_PAYMENT_STATE,
   );
   const [agreeToTerms, setAgreeToTerms] = useState(false);
-  const [previewNoticeOpen, setPreviewNoticeOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [shippingServerError, setShippingServerError] = useState<string | null>(
+    null,
+  );
+  const [paymentServerError, setPaymentServerError] =
+    useState<PaymentServerError | null>(null);
   const [touched, setTouched] = useState<
     Partial<Record<keyof CheckoutShippingForm, boolean>>
   >({});
   const [attemptedStep1, setAttemptedStep1] = useState(false);
 
+  const submittingRef = useRef(false);
+  const idempotencyRef = useRef<StoredIdempotencyRecord | null>(null);
+
   const hasBagItems = entries.length > 0;
+  const isDhakaDistrict = shippingForm.district === "Dhaka";
+  const effectiveDeliveryArea: CheckoutDeliveryArea = isDhakaDistrict
+    ? deliveryArea
+    : "OUTSIDE_DHAKA";
+
+  // Check sessionStorage for a recent confirmation receipt once bag hydration completes
+  useEffect(() => {
+    if (!hydrated || receiptChecked) return;
+
+    if (entries.length > 0) {
+      clearStoredOrderConfirmation();
+    } else {
+      const stored = readStoredOrderConfirmation();
+      if (stored) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional one-time hydration of tab-scoped receipt
+        setConfirmedOrder(stored);
+      }
+    }
+    setReceiptChecked(true);
+  }, [hydrated, receiptChecked, entries.length]);
+
+  // If the shopper adds new items while viewing a previous receipt, exit receipt view cleanly
+  useEffect(() => {
+    if (!receiptChecked || !confirmedOrder) return;
+    if (entries.length > 0) {
+      clearStoredOrderConfirmation();
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clears previous receipt when a new bag is started
+      setConfirmedOrder(null);
+    }
+  }, [entries.length, receiptChecked, confirmedOrder]);
 
   const loadCatalog = useCallback(async (signal?: AbortSignal) => {
     setCatalogStatus("loading");
@@ -376,7 +436,7 @@ export default function Checkout({
   }, []);
 
   useEffect(() => {
-    if (!hydrated || !hasBagItems) {
+    if (!hydrated || !receiptChecked || confirmedOrder || !hasBagItems) {
       return;
     }
     const controller = new AbortController();
@@ -385,7 +445,7 @@ export default function Checkout({
     return () => {
       controller.abort();
     };
-  }, [hydrated, hasBagItems, loadCatalog]);
+  }, [hydrated, receiptChecked, confirmedOrder, hasBagItems, loadCatalog]);
 
   const syncedItems = useMemo(
     () => (catalogStatus === "ready" ? syncBagWithCatalog(entries, catalog) : []),
@@ -407,7 +467,7 @@ export default function Checkout({
   );
 
   const deliveryBdt =
-    deliveryArea === "INSIDE_DHAKA"
+    effectiveDeliveryArea === "INSIDE_DHAKA"
       ? deliverySettings.insideDhakaBdt
       : deliverySettings.outsideDhakaBdt;
 
@@ -429,8 +489,11 @@ export default function Checkout({
       {
         id: "INSIDE_DHAKA" as const,
         name: "Inside Dhaka",
-        time: "1–2 business days · Cash on delivery available",
+        time: isDhakaDistrict
+          ? "1–2 business days · Cash on delivery available"
+          : "Available for Dhaka district only",
         priceBdt: deliverySettings.insideDhakaBdt,
+        disabled: !isDhakaDistrict,
       },
       {
         id: "OUTSIDE_DHAKA" as const,
@@ -439,19 +502,24 @@ export default function Checkout({
           ? "2–4 business days · Delivery charge paid in advance (bKash / Nagad)"
           : "2–4 business days · Nationwide Pathao delivery",
         priceBdt: deliverySettings.outsideDhakaBdt,
+        disabled: false,
       },
     ],
-    [deliverySettings],
+    [deliverySettings, isDhakaDistrict],
   );
 
   const handleFieldChange = (
     field: keyof CheckoutShippingForm,
     value: string,
   ) => {
+    setShippingServerError(null);
+    setSubmitError(null);
     setShippingForm((prev) => ({ ...prev, [field]: value }));
   };
 
   const handleDistrictChange = (nextDistrict: string) => {
+    setShippingServerError(null);
+    setSubmitError(null);
     setShippingForm((prev) => ({ ...prev, district: nextDistrict }));
     setTouched((prev) => ({ ...prev, district: true }));
     setDeliveryArea(
@@ -470,14 +538,161 @@ export default function Checkout({
 
   const handleContinueToPayment = () => {
     setAttemptedStep1(true);
+    setShippingServerError(null);
     if (!isStep1Valid || hasUnavailableItems || syncedItems.length === 0) {
       return;
+    }
+    if (!isDhakaDistrict && deliveryArea !== "OUTSIDE_DHAKA") {
+      setDeliveryArea("OUTSIDE_DHAKA");
     }
     setCurrentStep(2);
   };
 
+  const handlePlaceOrder = async () => {
+    if (
+      submittingRef.current ||
+      !agreeToTerms ||
+      hasUnavailableItems ||
+      entries.length === 0
+    ) {
+      return;
+    }
+
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    setSubmitError(null);
+    setShippingServerError(null);
+    setPaymentServerError(null);
+
+    try {
+      const payload = buildPublicOrderRequestPayload({
+        shipping: shippingForm,
+        deliveryArea: effectiveDeliveryArea,
+        entries,
+        paymentState,
+        subtotalBdt,
+        deliveryFeeBdt: deliveryBdt,
+        requireAdvanceOutsideDhaka:
+          deliverySettings.requireAdvanceOutsideDhaka,
+      });
+
+      const fingerprint = computeCheckoutPayloadFingerprint(payload);
+      const idempotencyRecord = resolveIdempotencyRecord(
+        fingerprint,
+        idempotencyRef.current,
+      );
+      idempotencyRef.current = idempotencyRecord;
+
+      const response = await submitPublicOrder(payload, idempotencyRecord.key);
+
+      // Clear idempotency key, persist safe receipt BEFORE clearing bag so
+      // empty-bag state never flashes or replaces the confirmation view.
+      clearStoredIdempotencyRecord();
+      idempotencyRef.current = null;
+      writeStoredOrderConfirmation(response.order);
+      setConfirmedOrder(response.order);
+      clearBag();
+    } catch (err) {
+      if (err instanceof CheckoutApiError) {
+        if (err.code === "DUPLICATE_TRANSACTION_ID") {
+          clearStoredIdempotencyRecord();
+          idempotencyRef.current = null;
+          setPaymentServerError({
+            message:
+              "This transaction ID was already used for another order. Please check your SMS/app and enter the correct ID.",
+            field: "transactionId",
+          });
+          setCurrentStep(2);
+          return;
+        }
+
+        if (err.code === "ADVANCE_PAYMENT_REQUIRED") {
+          clearStoredIdempotencyRecord();
+          idempotencyRef.current = null;
+          setPaymentServerError({
+            message: err.message,
+          });
+          setCurrentStep(2);
+          return;
+        }
+
+        if (
+          err.code === "INSUFFICIENT_STOCK" ||
+          err.code === "VARIANT_UNAVAILABLE"
+        ) {
+          clearStoredIdempotencyRecord();
+          idempotencyRef.current = null;
+          setSubmitError(err.message);
+          void loadCatalog();
+          return;
+        }
+
+        if (err.code === "MIN_STANDALONE_TESTERS") {
+          const minTesters = err.details?.minStandaloneTesters ?? 3;
+          setSubmitError(
+            `Testers ordered on their own require at least ${minTesters} testers. Increase the quantity or add a perfume bottle.`,
+          );
+          return;
+        }
+
+        if (err.code === "IDEMPOTENCY_KEY_CONFLICT") {
+          clearStoredIdempotencyRecord();
+          idempotencyRef.current = null;
+          setSubmitError(
+            "Your order details changed since the last attempt. Please click Place Order once more.",
+          );
+          return;
+        }
+
+        if (err.code === "VALIDATION_ERROR") {
+          clearStoredIdempotencyRecord();
+          idempotencyRef.current = null;
+          const fieldErrors = err.details?.fieldErrors ?? {};
+          const paymentErrs = fieldErrors.payment;
+          const shippingErrs = fieldErrors.shipping ?? fieldErrors.deliveryArea;
+
+          if (paymentErrs && paymentErrs.length > 0) {
+            setPaymentServerError({
+              message:
+                paymentErrs[0] ??
+                "Please check your payment details and try again.",
+            });
+            setCurrentStep(2);
+            return;
+          }
+
+          if (shippingErrs && shippingErrs.length > 0) {
+            setShippingServerError(
+              shippingErrs[0] ??
+                "Please review your shipping address and delivery area.",
+            );
+            setCurrentStep(1);
+            return;
+          }
+
+          setSubmitError(err.message);
+          return;
+        }
+
+        setSubmitError(err.message);
+      } else {
+        setSubmitError(
+          "Could not complete your order. Please try again — your order will not be created twice.",
+        );
+      }
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
+  if (confirmedOrder) {
+    return <CheckoutConfirmation order={confirmedOrder} />;
+  }
+
   const isLoading =
     !hydrated ||
+    !receiptChecked ||
     (hasBagItems && (catalogStatus === "idle" || catalogStatus === "loading"));
 
   return (
@@ -636,6 +851,19 @@ export default function Checkout({
                 </CardHeader>
 
                 <CardContent className="flex flex-col gap-5">
+                  {shippingServerError ? (
+                    <div
+                      className="le-checkout-error-banner flex items-start gap-2.5 rounded-lg border p-3.5 text-sm"
+                      role="alert"
+                    >
+                      <AlertTriangle
+                        aria-hidden="true"
+                        className="mt-0.5 size-4 shrink-0 text-[var(--co-error)]"
+                      />
+                      <span>{shippingServerError}</span>
+                    </div>
+                  ) : null}
+
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div className="flex flex-col gap-2">
                       <Label
@@ -890,6 +1118,36 @@ export default function Checkout({
                     </div>
                   </div>
 
+                  {/* Optional Delivery Note */}
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label
+                        className="text-foreground"
+                        htmlFor="checkout-customer-note"
+                      >
+                        Delivery Note{" "}
+                        <span className="font-normal text-muted-foreground">
+                          (optional)
+                        </span>
+                      </Label>
+                      <span className="text-xs tabular-nums text-muted-foreground">
+                        {shippingForm.customerNote.length} /{" "}
+                        {MAX_CUSTOMER_NOTE_LENGTH}
+                      </span>
+                    </div>
+                    <Textarea
+                      className="le-checkout-input min-h-20 resize-y"
+                      id="checkout-customer-note"
+                      maxLength={MAX_CUSTOMER_NOTE_LENGTH}
+                      onChange={(e) =>
+                        handleFieldChange("customerNote", e.target.value)
+                      }
+                      placeholder="e.g. Call before arriving, leave at gate"
+                      rows={2}
+                      value={shippingForm.customerNote}
+                    />
+                  </div>
+
                   {/* Shipping Method */}
                   <div className="flex flex-col gap-3 border-t border-border pt-5">
                     <Label className="text-foreground">Shipping Method</Label>
@@ -899,14 +1157,22 @@ export default function Checkout({
                       role="radiogroup"
                     >
                       {shippingOptions.map((option) => {
-                        const selected = deliveryArea === option.id;
+                        const selected = effectiveDeliveryArea === option.id;
                         return (
                           <button
                             aria-checked={selected}
+                            aria-disabled={option.disabled}
                             className="le-checkout-option w-full rounded-lg border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                             data-selected={selected ? "true" : "false"}
+                            disabled={option.disabled}
                             key={option.id}
-                            onClick={() => setDeliveryArea(option.id)}
+                            onClick={() => {
+                              if (!option.disabled) {
+                                setShippingServerError(null);
+                                setSubmitError(null);
+                                setDeliveryArea(option.id);
+                              }
+                            }}
                             role="radio"
                             type="button"
                           >
@@ -978,22 +1244,25 @@ export default function Checkout({
               <CheckoutPaymentStep
                 accounts={accounts}
                 deliveryFeeBdt={deliveryBdt}
-                isOutsideDhaka={deliveryArea === "OUTSIDE_DHAKA"}
+                isOutsideDhaka={effectiveDeliveryArea === "OUTSIDE_DHAKA"}
                 onBack={() => {
-                  setPreviewNoticeOpen(false);
+                  setSubmitError(null);
                   setCurrentStep(1);
                 }}
                 onChange={(next) => {
-                  setPreviewNoticeOpen(false);
+                  setSubmitError(null);
                   setPaymentState(next);
                 }}
+                onClearServerError={() => setPaymentServerError(null)}
                 onContinue={() => {
-                  setPreviewNoticeOpen(false);
+                  setPaymentServerError(null);
+                  setSubmitError(null);
                   setCurrentStep(3);
                 }}
                 requireAdvanceOutsideDhaka={
                   deliverySettings.requireAdvanceOutsideDhaka
                 }
+                serverError={paymentServerError}
                 subtotalBdt={subtotalBdt}
                 value={paymentState}
               />
@@ -1019,8 +1288,9 @@ export default function Checkout({
                       </h3>
                       <Button
                         className="h-auto px-2 py-1 text-xs text-primary hover:bg-accent hover:text-primary"
+                        disabled={isSubmitting}
                         onClick={() => {
-                          setPreviewNoticeOpen(false);
+                          setSubmitError(null);
                           setCurrentStep(1);
                         }}
                         size="sm"
@@ -1048,8 +1318,16 @@ export default function Checkout({
                           ? ` ${shippingForm.postCode.trim()}`
                           : ""}
                       </p>
+                      {shippingForm.customerNote.trim() ? (
+                        <p className="pt-1 text-xs text-muted-foreground">
+                          <span className="font-medium text-foreground">
+                            Note:
+                          </span>{" "}
+                          {shippingForm.customerNote.trim()}
+                        </p>
+                      ) : null}
                       <p className="pt-1 text-xs font-medium text-primary">
-                        {deliveryArea === "INSIDE_DHAKA"
+                        {effectiveDeliveryArea === "INSIDE_DHAKA"
                           ? `Inside Dhaka Delivery (${formatBdt(deliverySettings.insideDhakaBdt)})`
                           : `Outside Dhaka Delivery (${formatBdt(deliverySettings.outsideDhakaBdt)})`}
                       </p>
@@ -1064,8 +1342,9 @@ export default function Checkout({
                       </h3>
                       <Button
                         className="h-auto px-2 py-1 text-xs text-primary hover:bg-accent hover:text-primary"
+                        disabled={isSubmitting}
                         onClick={() => {
-                          setPreviewNoticeOpen(false);
+                          setSubmitError(null);
                           setCurrentStep(2);
                         }}
                         size="sm"
@@ -1077,7 +1356,7 @@ export default function Checkout({
                     </div>
                     <CheckoutPaymentReview
                       deliveryFeeBdt={deliveryBdt}
-                      isOutsideDhaka={deliveryArea === "OUTSIDE_DHAKA"}
+                      isOutsideDhaka={effectiveDeliveryArea === "OUTSIDE_DHAKA"}
                       requireAdvanceOutsideDhaka={
                         deliverySettings.requireAdvanceOutsideDhaka
                       }
@@ -1091,12 +1370,10 @@ export default function Checkout({
                     <Checkbox
                       checked={agreeToTerms}
                       className="mt-0.5"
+                      disabled={isSubmitting}
                       id="checkout-agree-terms"
                       onCheckedChange={(checked) => {
                         setAgreeToTerms(checked === true);
-                        if (checked !== true) {
-                          setPreviewNoticeOpen(false);
-                        }
                       }}
                     />
                     <Label
@@ -1127,27 +1404,26 @@ export default function Checkout({
                     </div>
                   ) : null}
 
-                  <div
-                    className="le-checkout-option flex items-start gap-2.5 rounded-lg border p-3.5 text-xs text-muted-foreground sm:text-sm"
-                    role="status"
-                  >
-                    <Info
-                      aria-hidden="true"
-                      className="mt-0.5 size-4 shrink-0 text-primary"
-                    />
-                    <span>
-                      {previewNoticeOpen
-                        ? "Order submission connects in the next step — this is a preview only and no order was placed."
-                        : "Order submission connects in the next step. Placing orders will activate once the checkout API is connected."}
-                    </span>
-                  </div>
+                  {submitError ? (
+                    <div
+                      className="le-checkout-error-banner flex items-start gap-2.5 rounded-lg border p-3.5 text-sm"
+                      role="alert"
+                    >
+                      <AlertTriangle
+                        aria-hidden="true"
+                        className="mt-0.5 size-4 shrink-0 text-[var(--co-error)]"
+                      />
+                      <span>{submitError}</span>
+                    </div>
+                  ) : null}
                 </CardContent>
 
                 <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
                   <Button
                     className="flex items-center gap-2 border-border bg-transparent text-foreground hover:bg-accent hover:text-foreground"
+                    disabled={isSubmitting}
                     onClick={() => {
-                      setPreviewNoticeOpen(false);
+                      setSubmitError(null);
                       setCurrentStep(2);
                     }}
                     size="lg"
@@ -1159,13 +1435,29 @@ export default function Checkout({
                   </Button>
                   <Button
                     className="flex items-center gap-2"
-                    disabled={!agreeToTerms || hasUnavailableItems}
-                    onClick={() => setPreviewNoticeOpen(true)}
+                    disabled={
+                      isSubmitting || !agreeToTerms || hasUnavailableItems
+                    }
+                    onClick={() => {
+                      void handlePlaceOrder();
+                    }}
                     size="lg"
                     type="button"
                   >
-                    <Lock aria-hidden="true" className="size-4" />
-                    Place Order · {formatBdt(totalBdt)} (Preview)
+                    {isSubmitting ? (
+                      <>
+                        <Loader2
+                          aria-hidden="true"
+                          className="size-4 animate-spin"
+                        />
+                        Placing Order…
+                      </>
+                    ) : (
+                      <>
+                        <Lock aria-hidden="true" className="size-4" />
+                        Place Order · {formatBdt(totalBdt)}
+                      </>
+                    )}
                   </Button>
                 </CardFooter>
               </Card>
@@ -1175,8 +1467,9 @@ export default function Checkout({
           {/* Order Summary Sidebar */}
           <div className="flex flex-col gap-4">
             <OrderSummaryCard
-              deliveryArea={deliveryArea}
+              deliveryArea={effectiveDeliveryArea}
               deliveryBdt={deliveryBdt}
+              disabled={isSubmitting}
               items={syncedItems}
               onRemoveItem={removeItem}
               onUpdateQuantity={updateQuantity}
