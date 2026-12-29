@@ -553,9 +553,9 @@ export default function OrderDetailClient({
           </div>
         ) : null}
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          {/* LEFT COLUMN (2/3): Items, Payments, Return Inspection, History */}
-          <div className="flex flex-col gap-4 lg:col-span-2">
+        <div className="gd-split-layout">
+          {/* LEFT COLUMN: Items, Payments, Return Inspection, History */}
+          <div className="gd-split-main">
             {/* Items & Pricing Panel */}
             <section className="gd-panel">
               <div className="gd-panel-head">
@@ -1214,8 +1214,8 @@ export default function OrderDetailClient({
             </section>
           </div>
 
-          {/* RIGHT COLUMN (1/3): Status Actions + Customer & Notes */}
-          <div className="flex flex-col gap-4">
+          {/* RIGHT RAIL: Status Actions + Customer & Notes */}
+          <div className="gd-split-rail">
             {/* Fulfillment / Status Transitions */}
             <section className="gd-panel">
               <div className="gd-panel-head">

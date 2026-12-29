@@ -159,9 +159,11 @@
     linear-gradient(155deg, #321612 0%, #2a110e 48%, #1e0b09 100%);
 }
 .gd-surround {
-  inline-size: min(calc(100% - 100px), 1380px);
+  inline-size: 100%;
+  max-inline-size: none;
   margin-inline: auto;
-  padding-block: 24px 8px;
+  padding-inline: 12px;
+  padding-block: 14px 8px;
 }
 .gd-top,
 .gd-dock {
@@ -184,7 +186,7 @@
 }
 .gd-top {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 400px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 460px) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   min-block-size: 60px;
@@ -374,7 +376,7 @@
 .gd-stage {
   color: var(--gd-ink);
   border: 1px solid var(--gd-rim);
-  border-radius: 34px;
+  border-radius: 26px;
   background:
     linear-gradient(
       148deg,
@@ -393,13 +395,14 @@
   backdrop-filter: blur(var(--gd-panel-frost, 12px)) saturate(1.24);
 }
 .gd-stage-scroll {
-  block-size: max(605px, min(865px, calc(100svh - 165px)));
+  block-size: max(560px, calc(100svh - 154px));
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--gd-line) transparent;
   border-radius: inherit;
-  padding: clamp(19px, 2.15vw, 35px) clamp(25px, 3.2vw, 49px) 41px;
+  padding-block: clamp(20px, 2vw, 28px) 48px;
+  padding-inline: 84px clamp(24px, 2.2vw, 32px);
 }
 .gd-view-head {
   display: flex;
@@ -554,6 +557,28 @@
 }
 .gd-metric-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.gd-split-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.gd-split-main,
+.gd-split-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-inline-size: 0;
+}
+@media (min-width: 1024px) {
+  .gd-split-layout {
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 26vw, 380px);
+  }
+  .gd-split-rail-sticky {
+    position: sticky;
+    top: 0;
+  }
 }
 
 .gd-panel,
@@ -1355,8 +1380,8 @@
 }
 .gd-dock-side {
   flex-direction: column;
-  left: -24px;
-  top: clamp(66px, 16vh, 153px);
+  left: 12px;
+  top: clamp(66px, 14vh, 140px);
 }
 .gd-dock-bottom {
   left: 50%;
@@ -1535,10 +1560,14 @@
 
 @media (max-width: 1060px) {
   .gd-surround {
-    inline-size: calc(100% - 74px);
+    inline-size: 100%;
+    padding-inline: 12px;
+  }
+  .gd-dock-side {
+    left: 10px;
   }
   .gd-stage-scroll {
-    padding-inline: 29px;
+    padding-inline: 76px 22px;
   }
   .gd-command-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1577,7 +1606,8 @@
   .gd-surround {
     padding-top: 11px;
     padding-bottom: calc(73px + env(safe-area-inset-bottom));
-    inline-size: calc(100% - 24px);
+    padding-inline: 12px;
+    inline-size: 100%;
   }
   .gd-top {
     grid-template-columns: minmax(0, 1fr) auto;

@@ -508,9 +508,9 @@ export default function NewOrderClient({ meta }: NewOrderClientProps) {
           </div>
         ) : null}
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          {/* LEFT 2/3 */}
-          <div className="flex flex-col gap-4 lg:col-span-2">
+        <div className="gd-split-layout">
+          {/* LEFT COLUMN */}
+          <div className="gd-split-main">
             {/* Channel & Delivery Area */}
             <section className="gd-panel">
               <div className="gd-panel-head">
@@ -1220,8 +1220,8 @@ export default function NewOrderClient({ meta }: NewOrderClientProps) {
             </section>
           </div>
 
-          {/* RIGHT 1/3: Discount & Live Preview Summary */}
-          <div className="flex flex-col gap-4">
+          {/* RIGHT RAIL: Discount & Live Preview Summary */}
+          <div className="gd-split-rail gd-split-rail-sticky">
             <section className="gd-panel">
               <div className="gd-panel-head">
                 <div>
