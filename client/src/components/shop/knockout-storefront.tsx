@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, ArrowUpRight, PackagePlus } from "lucide-react";
+import Link from "next/link";
 import {
   useCallback,
   useEffect,
@@ -238,6 +239,23 @@ export function KnockoutStorefront({
                       </div>
                     ) : (
                       <>
+                        <div className="mb-5 flex justify-end">
+                          <Link
+                            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-brand-rose-gold/45 bg-shop-brown/80 px-4 py-2 text-xs font-semibold tracking-wide text-brand-ivory transition-colors hover:border-brand-rose-gold hover:bg-brand-rose-gold/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-rose-gold"
+                            href="/checkout?bundle=15ml"
+                          >
+                            <PackagePlus
+                              aria-hidden="true"
+                              className="size-3.5 text-brand-rose-gold"
+                            />
+                            <span>Pick any 3 Bundle</span>
+                            <ArrowUpRight
+                              aria-hidden="true"
+                              className="size-3.5 text-brand-rose-gold"
+                            />
+                          </Link>
+                        </div>
+
                         <ul className="cutline-products cutline-products-lead">
                           {leadProducts.map((product, index) => (
                             <StorefrontProductCard

@@ -7,7 +7,11 @@ import {
   type PaymentTiming,
   type WalletProvider,
 } from "@/lib/checkout-payment";
-import type { BagEntry } from "@/lib/shop-bag";
+import {
+  parsePublicCheckoutSettingsPayload,
+  type LoadedPublicCheckoutSettings,
+} from "@/lib/public-checkout-settings";
+import type { BagBundleEntry, BagBundleType, BagEntry } from "@/lib/shop-bag";
 
 const LAST_ORDER_STORAGE_KEY = "la-esperanza:last-order-confirmation:v1";
 const IDEMPOTENCY_STORAGE_KEY = "la-esperanza:checkout-idempotency:v1";
@@ -27,6 +31,14 @@ export interface CheckoutShippingInput {
   customerNote: string;
 }
 
+export interface PublicOrderBundlePayload {
+  bundleType: BagBundleType;
+  items: Array<{
+    variantId: string;
+    quantity: number;
+  }>;
+}
+
 /**
  * Strictly aligned with server/src/orders/order-schemas.ts (publicCreateOrderSchema).
  * Contains zero client-computed prices, totals, delivery fees, or discounts.
@@ -44,6 +56,11 @@ export interface PublicCreateOrderPayload {
   };
   deliveryArea: CheckoutDeliveryArea;
   items: Array<{
+    variantId: string;
+    quantity: number;
+  }>;
+  bundles: PublicOrderBundlePayload[];
+  freeTesters: Array<{
     variantId: string;
     quantity: number;
   }>;
@@ -112,6 +129,7 @@ export interface CheckoutApiErrorDetails {
   fieldErrors?: Record<string, string[] | undefined>;
   formErrors?: string[];
   minStandaloneTesters?: number;
+  eligibleFreeTesters?: number;
 }
 
 export class CheckoutApiError extends Error {
@@ -132,10 +150,24 @@ export class CheckoutApiError extends Error {
   }
 }
 
+function groupBundleVariantIds(
+  variantIds: [string, string, string],
+): Array<{ variantId: string; quantity: number }> {
+  const counts = new Map<string, number>();
+  for (const id of variantIds) {
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .map(([variantId, quantity]) => ({ variantId, quantity }))
+    .sort((a, b) => a.variantId.localeCompare(b.variantId));
+}
+
 export function buildPublicOrderRequestPayload(params: {
   shipping: CheckoutShippingInput;
   deliveryArea: CheckoutDeliveryArea;
   entries: BagEntry[];
+  bundles: BagBundleEntry[];
+  freeTesters: BagEntry[];
   paymentState: CheckoutPaymentState;
   subtotalBdt: number;
   deliveryFeeBdt: number;
@@ -174,6 +206,14 @@ export function buildPublicOrderRequestPayload(params: {
       variantId: entry.variantId,
       quantity: entry.quantity,
     })),
+    bundles: params.bundles.map((bundle) => ({
+      bundleType: bundle.bundleType,
+      items: groupBundleVariantIds(bundle.variantIds),
+    })),
+    freeTesters: params.freeTesters.map((entry) => ({
+      variantId: entry.variantId,
+      quantity: entry.quantity,
+    })),
     payment,
     ...(trimmedNote ? { customerNote: trimmedNote } : {}),
   };
@@ -182,7 +222,7 @@ export function buildPublicOrderRequestPayload(params: {
 /**
  * Deterministic fingerprint of the normalized checkout payload used to decide
  * whether to reuse an existing Idempotency-Key (retry / double-click) or
- * rotate to a fresh key (customer edited any field).
+ * rotate to a fresh key (customer edited any field, bundle, or free tester).
  */
 export function computeCheckoutPayloadFingerprint(
   payload: PublicCreateOrderPayload,
@@ -190,6 +230,18 @@ export function computeCheckoutPayloadFingerprint(
   const sortedItems = [...payload.items].sort((a, b) =>
     a.variantId.localeCompare(b.variantId),
   );
+  const sortedBundles = payload.bundles
+    .map((b) => ({
+      bundleType: b.bundleType,
+      items: [...b.items].sort((a, bItem) =>
+        a.variantId.localeCompare(bItem.variantId),
+      ),
+    }))
+    .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  const sortedFreeTesters = [...payload.freeTesters].sort((a, b) =>
+    a.variantId.localeCompare(b.variantId),
+  );
+
   return JSON.stringify({
     shipping: {
       firstName: payload.shipping.firstName,
@@ -203,9 +255,32 @@ export function computeCheckoutPayloadFingerprint(
     },
     deliveryArea: payload.deliveryArea,
     items: sortedItems,
+    bundles: sortedBundles,
+    freeTesters: sortedFreeTesters,
     payment: payload.payment,
     customerNote: payload.customerNote ?? null,
   });
+}
+
+/**
+ * Re-fetches live checkout settings from relative /api/settings/checkout when
+ * StoreSettings change mid-session (e.g. promo disabled or bundle price edited).
+ */
+export async function fetchLiveCheckoutSettings(
+  signal?: AbortSignal,
+): Promise<LoadedPublicCheckoutSettings | null> {
+  try {
+    const res = await fetch("/api/settings/checkout", {
+      method: "GET",
+      cache: "no-store",
+      signal,
+    });
+    if (!res.ok) return null;
+    const payload: unknown = await res.json();
+    return parsePublicCheckoutSettingsPayload(payload);
+  } catch {
+    return null;
+  }
 }
 
 function generateClientIdempotencyKey(): string {

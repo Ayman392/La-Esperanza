@@ -9,6 +9,7 @@ import {
   CardHeader,
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { CheckoutBundleDialog } from "@/components/ui/checkout-bundle-dialog";
 import { CheckoutConfirmation } from "@/components/ui/checkout-confirmation";
 import {
   CheckoutPaymentReview,
@@ -38,6 +39,7 @@ import {
   clearStoredIdempotencyRecord,
   clearStoredOrderConfirmation,
   computeCheckoutPayloadFingerprint,
+  fetchLiveCheckoutSettings,
   readStoredOrderConfirmation,
   resolveIdempotencyRecord,
   submitPublicOrder,
@@ -52,13 +54,22 @@ import {
   type CheckoutPaymentState,
   type PaymentAccounts,
 } from "@/lib/checkout-payment";
+import type { PublicCheckoutPromoSettings } from "@/lib/public-checkout-settings";
 import type { PublicDeliverySettings } from "@/lib/public-delivery";
 import { formatBdt, type PublicProduct } from "@/lib/public-products";
 import {
+  computeBagPromoPreview,
   fetchLivePublicProducts,
+  MAX_BAG_BUNDLES,
   MAX_BAG_ITEM_QTY,
+  syncBagBundlesWithCatalog,
   syncBagWithCatalog,
+  syncFreeTestersWithCatalog,
+  type BagBundleType,
+  type BagPromoPreview,
+  type SyncedBagBundle,
   type SyncedBagItem,
+  type SyncedFreeTester,
 } from "@/lib/shop-bag";
 import { cn } from "@/lib/utils";
 import {
@@ -66,16 +77,19 @@ import {
   Check,
   ChevronLeft,
   CreditCard,
+  Gift,
   Loader2,
   Mail,
   MapPin,
   Minus,
+  PackagePlus,
   Phone,
   Plus,
   RefreshCw,
   SendHorizontal,
   Shield,
   ShoppingBag,
+  Sparkles,
   Trash2,
   Truck,
   User,
@@ -93,6 +107,8 @@ const MAX_CUSTOMER_NOTE_LENGTH = 300;
 export interface CheckoutProps {
   deliverySettings: PublicDeliverySettings;
   accounts: PaymentAccounts;
+  promoSettings: PublicCheckoutPromoSettings;
+  initialBundleOpen?: BagBundleType | null;
 }
 
 interface ShippingErrors {
@@ -169,8 +185,19 @@ function CheckoutSkeleton() {
   );
 }
 
+interface InStockTesterOption {
+  variantId: string;
+  productName: string;
+  sizeLabel: string;
+}
+
 interface OrderSummaryCardProps {
   items: SyncedBagItem[];
+  bundles: SyncedBagBundle[];
+  freeTesters: SyncedFreeTester[];
+  inStockTesters: InStockTesterOption[];
+  promoPreview: BagPromoPreview;
+  promoSettings: PublicCheckoutPromoSettings;
   subtotalBdt: number;
   deliveryBdt: number;
   deliveryArea: CheckoutDeliveryArea;
@@ -178,10 +205,20 @@ interface OrderSummaryCardProps {
   disabled?: boolean;
   onUpdateQuantity: (variantId: string, nextQty: number) => void;
   onRemoveItem: (variantId: string) => void;
+  onRemoveBundle: (bundleId: string) => void;
+  onOpenBundleBuilder: () => void;
+  onAddFreeTester: (variantId: string) => void;
+  onDecrementFreeTester: (variantId: string) => void;
+  onRemoveFreeTester: (variantId: string) => void;
 }
 
 function OrderSummaryCard({
   items,
+  bundles,
+  freeTesters,
+  inStockTesters,
+  promoPreview,
+  promoSettings,
   subtotalBdt,
   deliveryBdt,
   deliveryArea,
@@ -189,17 +226,104 @@ function OrderSummaryCard({
   disabled = false,
   onUpdateQuantity,
   onRemoveItem,
+  onRemoveBundle,
+  onOpenBundleBuilder,
+  onAddFreeTester,
+  onDecrementFreeTester,
+  onRemoveFreeTester,
 }: OrderSummaryCardProps) {
+  const [selectedTesterId, setSelectedTesterId] = useState<string>("");
+  const activeTesterChoice =
+    inStockTesters.some((t) => t.variantId === selectedTesterId)
+      ? selectedTesterId
+      : (inStockTesters[0]?.variantId ?? "");
+
+  const canAddMoreFreeTesters =
+    !disabled &&
+    promoPreview.selectedFreeTestersCount < promoPreview.eligibleFreeTesters &&
+    activeTesterChoice.length > 0;
+
   return (
     <Card className="flex flex-col gap-5">
-      <CardHeader>
+      <CardHeader className="flex flex-row items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 font-serif text-xl font-semibold text-foreground">
           <ShoppingBag aria-hidden="true" className="size-4 text-primary" />
           Order Summary
         </h3>
+        {bundles.length < MAX_BAG_BUNDLES ? (
+          <Button
+            className="h-8 border-border bg-transparent px-2.5 text-xs text-primary hover:bg-accent hover:text-primary"
+            disabled={disabled}
+            onClick={onOpenBundleBuilder}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            <PackagePlus aria-hidden="true" className="size-3.5" />
+            Pick 3 Bundle
+          </Button>
+        ) : null}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-4">
+          {/* Pick any 3 Bundles */}
+          {bundles.map((bundle) => (
+            <div
+              className="le-checkout-summary-box flex flex-col gap-2 rounded-lg border p-3"
+              key={bundle.id}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-sm font-semibold text-foreground">
+                      {bundle.bundleTitle}
+                    </span>
+                    {bundle.savingsBdt > 0 ? (
+                      <Badge
+                        className="border border-primary/40 bg-secondary px-1.5 py-0 text-[10px] font-semibold text-primary"
+                        variant="secondary"
+                      >
+                        Save {formatBdt(bundle.savingsBdt)}
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {bundle.summaryText}
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <span className="text-sm font-semibold tabular-nums text-foreground">
+                    {bundle.inStock ? formatBdt(bundle.bundlePriceBdt) : "—"}
+                  </span>
+                  <button
+                    aria-label={`Remove ${bundle.bundleTitle} from bag`}
+                    className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                    disabled={disabled}
+                    onClick={() => onRemoveBundle(bundle.id)}
+                    type="button"
+                  >
+                    <Trash2 aria-hidden="true" className="size-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {!bundle.inStock && bundle.unavailableReason ? (
+                <p
+                  className="le-checkout-error-text flex items-start gap-1.5 text-xs font-medium"
+                  role="alert"
+                >
+                  <AlertTriangle
+                    aria-hidden="true"
+                    className="mt-0.5 size-3.5 shrink-0"
+                  />
+                  <span>{bundle.unavailableReason}</span>
+                </p>
+              ) : null}
+            </div>
+          ))}
+
+          {/* Standard Individual Items */}
           {items.map((item) => {
             const label = `${item.productName} ${item.sizeLabel}`;
             return (
@@ -299,6 +423,166 @@ function OrderSummaryCard({
           })}
         </div>
 
+        {/* Standalone Tester Minimum Notice */}
+        {promoPreview.standaloneTesterShortfall > 0 ? (
+          <div
+            className="le-checkout-error-banner flex items-start gap-2 rounded-lg border p-3 text-xs"
+            role="alert"
+          >
+            <AlertTriangle
+              aria-hidden="true"
+              className="mt-0.5 size-3.5 shrink-0 text-[var(--co-error)]"
+            />
+            <span>
+              Ordering testers on their own requires at least{" "}
+              <strong>{promoSettings.minStandaloneTesters} testers</strong>. Add{" "}
+              {promoPreview.standaloneTesterShortfall} more{" "}
+              {promoPreview.standaloneTesterShortfall === 1
+                ? "tester"
+                : "testers"}{" "}
+              or any perfume bottle to continue.
+            </span>
+          </div>
+        ) : null}
+
+        {/* Free 1.5 ml Tester Eligibility & Picker */}
+        {promoSettings.freeTesterOn3x15mlEnabled &&
+        promoPreview.eligibleFreeTesters > 0 ? (
+          <div className="le-checkout-summary-box flex flex-col gap-3 rounded-lg border border-primary/45 p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                <Gift aria-hidden="true" className="size-3.5 text-primary" />
+                Free 1.5 ml{" "}
+                {promoPreview.eligibleFreeTesters === 1 ? "Tester" : "Testers"}
+              </span>
+              <span className="text-xs font-medium tabular-nums text-primary">
+                {promoPreview.selectedFreeTestersCount} /{" "}
+                {promoPreview.eligibleFreeTesters} chosen
+              </span>
+            </div>
+
+            {freeTesters.length > 0 ? (
+              <div className="flex flex-col gap-2">
+                {freeTesters.map((tester) => (
+                  <div
+                    className="flex flex-col gap-1"
+                    key={tester.variantId}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="truncate font-medium text-foreground">
+                        {tester.productName} ({tester.sizeLabel})
+                      </span>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          aria-label={`Remove one free ${tester.productName} tester`}
+                          className="le-checkout-option inline-flex size-6 items-center justify-center rounded border text-foreground disabled:opacity-40"
+                          disabled={disabled}
+                          onClick={() =>
+                            onDecrementFreeTester(tester.variantId)
+                          }
+                          type="button"
+                        >
+                          <Minus aria-hidden="true" className="size-3" />
+                        </button>
+                        <span className="min-w-4 text-center font-semibold tabular-nums">
+                          {tester.quantity}
+                        </span>
+                        <button
+                          aria-label={`Add one more free ${tester.productName} tester`}
+                          className="le-checkout-option inline-flex size-6 items-center justify-center rounded border text-foreground disabled:opacity-40"
+                          disabled={
+                            disabled ||
+                            !tester.inStock ||
+                            promoPreview.selectedFreeTestersCount >=
+                              promoPreview.eligibleFreeTesters
+                          }
+                          onClick={() => onAddFreeTester(tester.variantId)}
+                          type="button"
+                        >
+                          <Plus aria-hidden="true" className="size-3" />
+                        </button>
+                        <button
+                          aria-label={`Delete free ${tester.productName} tester`}
+                          className="ml-0.5 inline-flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
+                          disabled={disabled}
+                          onClick={() => onRemoveFreeTester(tester.variantId)}
+                          type="button"
+                        >
+                          <Trash2 aria-hidden="true" className="size-3" />
+                        </button>
+                      </div>
+                    </div>
+                    {!tester.inStock && tester.unavailableReason ? (
+                      <p
+                        className="le-checkout-error-text text-[11px] font-medium"
+                        role="alert"
+                      >
+                        {tester.unavailableReason}
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {inStockTesters.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Free 1.5 ml testers are currently out of stock — you can still
+                complete your order.
+              </p>
+            ) : promoPreview.selectedFreeTestersCount <
+              promoPreview.eligibleFreeTesters ? (
+              <div className="flex items-center gap-2">
+                <Select
+                  disabled={disabled}
+                  onValueChange={setSelectedTesterId}
+                  value={activeTesterChoice}
+                >
+                  <SelectTrigger
+                    aria-label="Choose a free 1.5 ml tester scent"
+                    className="le-checkout-select-trigger h-9 flex-1 text-xs"
+                  >
+                    <SelectValue placeholder="Choose scent" />
+                  </SelectTrigger>
+                  <SelectContent
+                    className="le-checkout-select-content max-h-60"
+                    position="popper"
+                  >
+                    {inStockTesters.map((opt) => (
+                      <SelectItem key={opt.variantId} value={opt.variantId}>
+                        {opt.productName} ({opt.sizeLabel})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  className="h-9 shrink-0 px-3 text-xs"
+                  disabled={!canAddMoreFreeTesters}
+                  onClick={() => onAddFreeTester(activeTesterChoice)}
+                  size="sm"
+                  type="button"
+                >
+                  Add Free
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        ) : promoPreview.bottlesNeededForNextFreeTester !== null ? (
+          <div className="le-checkout-summary-box flex items-center gap-2 rounded-lg border px-3 py-2 text-xs text-muted-foreground">
+            <Sparkles aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+            <span>
+              Add{" "}
+              <strong className="font-semibold text-foreground">
+                {promoPreview.bottlesNeededForNextFreeTester} more 15 ml{" "}
+                {promoPreview.bottlesNeededForNextFreeTester === 1
+                  ? "bottle"
+                  : "bottles"}
+              </strong>{" "}
+              to unlock a free 1.5 ml tester.
+            </span>
+          </div>
+        ) : null}
+
         <div className="flex flex-col gap-2 border-t border-border pt-4">
           <div className="flex justify-between text-sm text-muted-foreground">
             <span>Subtotal</span>
@@ -335,11 +619,38 @@ function OrderSummaryCard({
 }
 
 export default function Checkout({
-  deliverySettings,
-  accounts,
+  deliverySettings: initialDeliverySettings,
+  accounts: initialAccounts,
+  promoSettings: initialPromoSettings,
+  initialBundleOpen = null,
 }: CheckoutProps) {
-  const { entries, hydrated, updateQuantity, removeItem, clearBag } =
-    useShopBag();
+  const {
+    entries,
+    bundles,
+    freeTesters,
+    hydrated,
+    updateQuantity,
+    removeItem,
+    addBundle,
+    removeBundle,
+    addFreeTester,
+    decrementFreeTester,
+    removeFreeTester,
+    trimFreeTesters,
+    clearBag,
+  } = useShopBag();
+
+  const [deliverySettings, setDeliverySettings] =
+    useState<PublicDeliverySettings>(initialDeliverySettings);
+  const [accounts, setAccounts] = useState<PaymentAccounts>(initialAccounts);
+  const [promoSettings, setPromoSettings] =
+    useState<PublicCheckoutPromoSettings>(initialPromoSettings);
+
+  const [bundleDialogOpen, setBundleDialogOpen] = useState(false);
+  const [bundleDialogType, setBundleDialogType] = useState<BagBundleType>(
+    initialBundleOpen ?? "PICK_3_15ML",
+  );
+  const autoOpenedBundleRef = useRef(false);
 
   const [catalog, setCatalog] = useState<PublicProduct[]>([]);
   const [catalogStatus, setCatalogStatus] = useState<
@@ -367,8 +678,12 @@ export default function Checkout({
     useState<CheckoutDeliveryArea>("INSIDE_DHAKA");
   const [paymentState, setPaymentState] = useState<CheckoutPaymentState>(() => ({
     ...INITIAL_PAYMENT_STATE,
-    method: accounts.bkash ? "BKASH" : accounts.nagad ? "NAGAD" : "COD",
-    advanceProvider: accounts.bkash ? "BKASH" : "NAGAD",
+    method: initialAccounts.bkash
+      ? "BKASH"
+      : initialAccounts.nagad
+        ? "NAGAD"
+        : "COD",
+    advanceProvider: initialAccounts.bkash ? "BKASH" : "NAGAD",
   }));
   const [agreeToTerms, setAgreeToTerms] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -386,7 +701,7 @@ export default function Checkout({
   const submittingRef = useRef(false);
   const idempotencyRef = useRef<StoredIdempotencyRecord | null>(null);
 
-  const hasBagItems = entries.length > 0;
+  const hasBagItems = entries.length > 0 || bundles.length > 0;
   const isDhakaDistrict = shippingForm.district === "Dhaka";
   const effectiveDeliveryArea: CheckoutDeliveryArea = isDhakaDistrict
     ? deliveryArea
@@ -396,9 +711,9 @@ export default function Checkout({
   useEffect(() => {
     if (!hydrated || receiptChecked) return;
 
-    if (entries.length > 0) {
+    if (hasBagItems) {
       clearStoredOrderConfirmation();
-    } else {
+    } else if (!initialBundleOpen) {
       const stored = readStoredOrderConfirmation();
       if (stored) {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional one-time hydration of tab-scoped receipt
@@ -406,17 +721,50 @@ export default function Checkout({
       }
     }
     setReceiptChecked(true);
-  }, [hydrated, receiptChecked, entries.length]);
+  }, [hydrated, receiptChecked, hasBagItems, initialBundleOpen]);
 
-  // If the shopper adds new items while viewing a previous receipt, exit receipt view cleanly
+  // Auto-open bundle sheet once if ?bundle=15ml or ?bundle=30ml was passed
+  useEffect(() => {
+    if (
+      !initialBundleOpen ||
+      !hydrated ||
+      !receiptChecked ||
+      confirmedOrder ||
+      autoOpenedBundleRef.current
+    ) {
+      return;
+    }
+    autoOpenedBundleRef.current = true;
+    setBundleDialogType(initialBundleOpen);
+    setBundleDialogOpen(true);
+  }, [initialBundleOpen, hydrated, receiptChecked, confirmedOrder]);
+
+  const handleCloseBundleDialog = useCallback(() => {
+    setBundleDialogOpen(false);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("bundle")) {
+        url.searchParams.delete("bundle");
+        const nextUrl =
+          url.pathname +
+          (url.searchParams.toString()
+            ? `?${url.searchParams.toString()}`
+            : "") +
+          url.hash;
+        window.history.replaceState(null, "", nextUrl);
+      }
+    }
+  }, []);
+
+  // If the shopper adds new items/bundles while viewing a previous receipt, exit receipt view cleanly
   useEffect(() => {
     if (!receiptChecked || !confirmedOrder) return;
-    if (entries.length > 0) {
+    if (hasBagItems) {
       clearStoredOrderConfirmation();
       // eslint-disable-next-line react-hooks/set-state-in-effect -- clears previous receipt when a new bag is started
       setConfirmedOrder(null);
     }
-  }, [entries.length, receiptChecked, confirmedOrder]);
+  }, [hasBagItems, receiptChecked, confirmedOrder]);
 
   const loadCatalog = useCallback(async (signal?: AbortSignal) => {
     setCatalogStatus("loading");
@@ -437,36 +785,127 @@ export default function Checkout({
     }
   }, []);
 
+  const refreshLiveSettings = useCallback(async () => {
+    const live = await fetchLiveCheckoutSettings();
+    if (!live) return;
+    setDeliverySettings(live.deliverySettings);
+    setAccounts(live.accounts);
+    setPromoSettings(live.promoSettings);
+  }, []);
+
   useEffect(() => {
-    if (!hydrated || !receiptChecked || confirmedOrder || !hasBagItems) {
+    if (
+      !hydrated ||
+      !receiptChecked ||
+      confirmedOrder ||
+      (!hasBagItems && !bundleDialogOpen)
+    ) {
+      return;
+    }
+    if (catalogStatus === "ready" || catalogStatus === "loading") {
       return;
     }
     const controller = new AbortController();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs live catalog prices on mount
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs live catalog prices on mount or bundle open
     void loadCatalog(controller.signal);
     return () => {
       controller.abort();
     };
-  }, [hydrated, receiptChecked, confirmedOrder, hasBagItems, loadCatalog]);
+  }, [
+    hydrated,
+    receiptChecked,
+    confirmedOrder,
+    hasBagItems,
+    bundleDialogOpen,
+    catalogStatus,
+    loadCatalog,
+  ]);
 
   const syncedItems = useMemo(
     () => (catalogStatus === "ready" ? syncBagWithCatalog(entries, catalog) : []),
     [entries, catalog, catalogStatus],
   );
 
-  const hasUnavailableItems = useMemo(
-    () => syncedItems.some((item) => !item.inStock),
-    [syncedItems],
+  const syncedBundles = useMemo(
+    () =>
+      catalogStatus === "ready"
+        ? syncBagBundlesWithCatalog(bundles, catalog, promoSettings)
+        : [],
+    [bundles, catalog, catalogStatus, promoSettings],
   );
 
-  const subtotalBdt = useMemo(
+  const syncedFreeTesters = useMemo(
     () =>
-      syncedItems.reduce(
-        (sum, item) => sum + (item.inStock ? item.lineTotalBdt : 0),
-        0,
-      ),
-    [syncedItems],
+      catalogStatus === "ready"
+        ? syncFreeTestersWithCatalog(freeTesters, catalog)
+        : [],
+    [freeTesters, catalog, catalogStatus],
   );
+
+  const inStockTesters = useMemo<InStockTesterOption[]>(() => {
+    const list: InStockTesterOption[] = [];
+    for (const product of catalog) {
+      for (const variant of product.variants) {
+        if (variant.sizeType === "TESTER_1_5ML" && variant.inStock) {
+          list.push({
+            variantId: variant.id,
+            productName: product.name,
+            sizeLabel: variant.sizeLabel,
+          });
+        }
+      }
+    }
+    return list;
+  }, [catalog]);
+
+  const promoPreview = useMemo(
+    () =>
+      computeBagPromoPreview({
+        syncedItems,
+        syncedBundles,
+        freeTesters,
+        promos: promoSettings,
+      }),
+    [syncedItems, syncedBundles, freeTesters, promoSettings],
+  );
+
+  // Auto-trim excess free tester picks if 15 ml quantities drop or promo turns off
+  useEffect(() => {
+    if (catalogStatus !== "ready") return;
+    if (
+      promoPreview.selectedFreeTestersCount > promoPreview.eligibleFreeTesters
+    ) {
+      trimFreeTesters(promoPreview.eligibleFreeTesters);
+    }
+  }, [
+    catalogStatus,
+    promoPreview.selectedFreeTestersCount,
+    promoPreview.eligibleFreeTesters,
+    trimFreeTesters,
+  ]);
+
+  const hasUnavailableItems = useMemo(
+    () =>
+      syncedItems.some((item) => !item.inStock) ||
+      syncedBundles.some((bundle) => !bundle.inStock) ||
+      syncedFreeTesters.some((tester) => !tester.inStock),
+    [syncedItems, syncedBundles, syncedFreeTesters],
+  );
+
+  const hasStandaloneTesterShortfall =
+    promoPreview.standaloneTesterShortfall > 0;
+
+  const subtotalBdt = useMemo(() => {
+    const itemsTotal = syncedItems.reduce(
+      (sum, item) => sum + (item.inStock ? item.lineTotalBdt : 0),
+      0,
+    );
+    const bundlesTotal = syncedBundles.reduce(
+      (sum, bundle) => sum + (bundle.inStock ? bundle.bundlePriceBdt : 0),
+      0,
+    );
+    return itemsTotal + bundlesTotal;
+  }, [syncedItems, syncedBundles]);
 
   const deliveryBdt =
     effectiveDeliveryArea === "INSIDE_DHAKA"
@@ -541,7 +980,12 @@ export default function Checkout({
   const handleContinueToPayment = () => {
     setAttemptedStep1(true);
     setShippingServerError(null);
-    if (!isStep1Valid || hasUnavailableItems || syncedItems.length === 0) {
+    if (
+      !isStep1Valid ||
+      hasUnavailableItems ||
+      hasStandaloneTesterShortfall ||
+      !hasBagItems
+    ) {
       return;
     }
     if (!isDhakaDistrict && deliveryArea !== "OUTSIDE_DHAKA") {
@@ -555,7 +999,8 @@ export default function Checkout({
       submittingRef.current ||
       !agreeToTerms ||
       hasUnavailableItems ||
-      entries.length === 0
+      hasStandaloneTesterShortfall ||
+      !hasBagItems
     ) {
       return;
     }
@@ -567,10 +1012,14 @@ export default function Checkout({
     setPaymentServerError(null);
 
     try {
+      const effectiveFreeTesters =
+        promoPreview.eligibleFreeTesters > 0 ? freeTesters : [];
       const payload = buildPublicOrderRequestPayload({
         shipping: shippingForm,
         deliveryArea: effectiveDeliveryArea,
         entries,
+        bundles,
+        freeTesters: effectiveFreeTesters,
         paymentState,
         subtotalBdt,
         deliveryFeeBdt: deliveryBdt,
@@ -624,16 +1073,34 @@ export default function Checkout({
         ) {
           clearStoredIdempotencyRecord();
           idempotencyRef.current = null;
-          setSubmitError(err.message);
+          setSubmitError(
+            `${err.message} Please adjust quantities or swap a scent in your Order Summary.`,
+          );
           void loadCatalog();
           return;
         }
 
-        if (err.code === "MIN_STANDALONE_TESTERS") {
-          const minTesters = err.details?.minStandaloneTesters ?? 3;
-          setSubmitError(
-            `Testers ordered on their own require at least ${minTesters} testers. Increase the quantity or add a perfume bottle.`,
-          );
+        if (
+          err.code === "FREE_TESTER_LIMIT_EXCEEDED" ||
+          err.code === "INVALID_BUNDLE" ||
+          err.code === "INVALID_BUNDLE_SIZE" ||
+          err.code === "MIN_STANDALONE_TESTERS"
+        ) {
+          clearStoredIdempotencyRecord();
+          idempotencyRef.current = null;
+          void Promise.all([refreshLiveSettings(), loadCatalog()]);
+          if (err.code === "MIN_STANDALONE_TESTERS") {
+            const minTesters =
+              err.details?.minStandaloneTesters ??
+              promoSettings.minStandaloneTesters;
+            setSubmitError(
+              `Testers ordered on their own require at least ${minTesters} testers. Increase the quantity or add a perfume bottle.`,
+            );
+          } else {
+            setSubmitError(
+              `${err.message} Store settings have been refreshed — please review your Order Summary and try again.`,
+            );
+          }
           return;
         }
 
@@ -801,9 +1268,24 @@ export default function Checkout({
                 ml tester to start your order.
               </p>
             </div>
-            <Button asChild className="mt-2" size="lg">
-              <Link href="/#collection">Browse Collection</Link>
-            </Button>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+              <Button asChild size="lg">
+                <Link href="/#collection">Browse Collection</Link>
+              </Button>
+              <Button
+                className="border-border bg-transparent text-foreground hover:bg-accent hover:text-foreground"
+                onClick={() => {
+                  setBundleDialogType("PICK_3_15ML");
+                  setBundleDialogOpen(true);
+                }}
+                size="lg"
+                type="button"
+                variant="outline"
+              >
+                <PackagePlus aria-hidden="true" className="size-4" />
+                Build Pick any 3 Bundle
+              </Button>
+            </div>
           </CardContent>
         </Card>
       ) : catalogStatus === "error" ? (
@@ -1232,7 +1714,11 @@ export default function Checkout({
 
                 <CardFooter className="flex justify-end">
                   <Button
-                    disabled={!isStep1Valid || hasUnavailableItems}
+                    disabled={
+                      !isStep1Valid ||
+                      hasUnavailableItems ||
+                      hasStandaloneTesterShortfall
+                    }
                     onClick={handleContinueToPayment}
                     size="lg"
                     type="button"
@@ -1438,7 +1924,10 @@ export default function Checkout({
                   <Button
                     className="flex items-center gap-2"
                     disabled={
-                      isSubmitting || !agreeToTerms || hasUnavailableItems
+                      isSubmitting ||
+                      !agreeToTerms ||
+                      hasUnavailableItems ||
+                      hasStandaloneTesterShortfall
                     }
                     onClick={() => {
                       void handlePlaceOrder();
@@ -1469,12 +1958,27 @@ export default function Checkout({
           {/* Order Summary Sidebar */}
           <div className="flex flex-col gap-4">
             <OrderSummaryCard
+              bundles={syncedBundles}
               deliveryArea={effectiveDeliveryArea}
               deliveryBdt={deliveryBdt}
               disabled={isSubmitting}
+              freeTesters={syncedFreeTesters}
+              inStockTesters={inStockTesters}
               items={syncedItems}
+              onAddFreeTester={(variantId) =>
+                addFreeTester(variantId, promoPreview.eligibleFreeTesters)
+              }
+              onDecrementFreeTester={decrementFreeTester}
+              onOpenBundleBuilder={() => {
+                setBundleDialogType("PICK_3_15ML");
+                setBundleDialogOpen(true);
+              }}
+              onRemoveBundle={removeBundle}
+              onRemoveFreeTester={removeFreeTester}
               onRemoveItem={removeItem}
               onUpdateQuantity={updateQuantity}
+              promoPreview={promoPreview}
+              promoSettings={promoSettings}
               subtotalBdt={subtotalBdt}
               totalBdt={totalBdt}
             />
@@ -1500,6 +2004,27 @@ export default function Checkout({
           </div>
         </div>
       )}
+
+      <CheckoutBundleDialog
+        catalog={catalog}
+        catalogError={catalogError}
+        catalogLoading={
+          catalogStatus === "loading" ||
+          (bundleDialogOpen && catalogStatus === "idle")
+        }
+        existingBundleCount={bundles.length}
+        initialBundleType={bundleDialogType}
+        onAddBundle={(bundleType, variantIds) => {
+          addBundle(bundleType, variantIds);
+          setSubmitError(null);
+        }}
+        onClose={handleCloseBundleDialog}
+        onRetryCatalog={() => {
+          void loadCatalog();
+        }}
+        open={bundleDialogOpen}
+        promos={promoSettings}
+      />
     </div>
   );
 }
