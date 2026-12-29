@@ -10,6 +10,7 @@ import {
   Clock,
   Copy,
   Hash,
+  MessageCircle,
   Phone,
   ShieldCheck,
   Smartphone,
@@ -96,6 +97,18 @@ function PaymentMethodLogo({
   );
 }
 
+function resolveSafeSupportUrl(raw: string | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:") return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function CheckoutPaymentStep({
   value,
   onChange,
@@ -138,6 +151,15 @@ export function CheckoutPaymentStep({
     Math.max(0, Math.round(subtotalBdt)) +
     Math.max(0, Math.round(deliveryFeeBdt));
   const deliveryWhole = Math.max(0, Math.round(deliveryFeeBdt));
+  const noWalletsConfigured = !accounts.bkash && !accounts.nagad;
+  const outsideDhakaAdvanceUnavailable =
+    isOutsideDhaka &&
+    requireAdvanceOutsideDhaka &&
+    deliveryWhole > 0 &&
+    noWalletsConfigured;
+  const whatsappSupportUrl = resolveSafeSupportUrl(
+    process.env.NEXT_PUBLIC_WHATSAPP_URL,
+  );
   const advanceRequiredForCod =
     isOutsideDhaka && requireAdvanceOutsideDhaka && deliveryWhole > 0;
 
@@ -451,7 +473,45 @@ export function CheckoutPaymentStep({
         {/* bKash / Nagad Transfer Instructions + Sender Number + TrxID */}
         {breakdown.requiresWalletTransfer && breakdown.walletProvider ? (
           <div className="flex flex-col gap-5 border-t border-[var(--brand-rose-gold)]/15 pt-5">
-            {errors.walletConfig ? (
+            {outsideDhakaAdvanceUnavailable ? (
+              <div
+                className="flex flex-col gap-3 rounded-lg border border-[var(--co-error)]/60 bg-[var(--co-error)]/10 p-4 text-sm text-[var(--co-error)]"
+                role="alert"
+              >
+                <div className="flex items-start gap-2.5">
+                  <AlertCircle
+                    aria-hidden="true"
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                  />
+                  <span>
+                    Online advance payment is temporarily unavailable — please
+                    contact support to complete an Outside Dhaka order.
+                  </span>
+                </div>
+                {whatsappSupportUrl ? (
+                  <div>
+                    <Button
+                      asChild
+                      className="border-[var(--brand-rose-gold)]/40 bg-transparent text-[var(--brand-ivory)] hover:bg-[var(--brand-rose-gold)]/15 hover:text-[var(--brand-ivory)]"
+                      size="sm"
+                      variant="outline"
+                    >
+                      <a
+                        href={whatsappSupportUrl}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                      >
+                        <MessageCircle
+                          aria-hidden="true"
+                          className="mr-1.5 h-4 w-4"
+                        />
+                        Contact Support on WhatsApp
+                      </a>
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            ) : errors.walletConfig ? (
               <div
                 className="flex items-start gap-2.5 rounded-lg border border-[var(--co-error)]/60 bg-[var(--co-error)]/10 p-4 text-sm text-[var(--co-error)]"
                 role="alert"
@@ -554,7 +614,8 @@ export function CheckoutPaymentStep({
               </div>
             ) : null}
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {!errors.walletConfig && !outsideDhakaAdvanceUnavailable ? (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {/* Sender Number */}
               <div className="flex flex-col gap-2">
                 <Label
@@ -664,6 +725,7 @@ export function CheckoutPaymentStep({
                 ) : null}
               </div>
             </div>
+            ) : null}
 
             <div className="flex items-start gap-2.5 text-xs text-[var(--co-muted)]">
               <ShieldCheck

@@ -365,9 +365,11 @@ export default function Checkout({
   });
   const [deliveryArea, setDeliveryArea] =
     useState<CheckoutDeliveryArea>("INSIDE_DHAKA");
-  const [paymentState, setPaymentState] = useState<CheckoutPaymentState>(
-    INITIAL_PAYMENT_STATE,
-  );
+  const [paymentState, setPaymentState] = useState<CheckoutPaymentState>(() => ({
+    ...INITIAL_PAYMENT_STATE,
+    method: accounts.bkash ? "BKASH" : accounts.nagad ? "NAGAD" : "COD",
+    advanceProvider: accounts.bkash ? "BKASH" : "NAGAD",
+  }));
   const [agreeToTerms, setAgreeToTerms] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);

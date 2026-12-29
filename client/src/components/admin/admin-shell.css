@@ -356,6 +356,14 @@
   height: 17px;
   stroke-width: 1.75;
 }
+.gd-icon-button[data-active="true"] {
+  background: var(--gd-pick);
+  color: var(--gd-pick-ink);
+  border-color: var(--gd-rim);
+  box-shadow:
+    inset 0 1px 0 white,
+    0 2px 7px rgb(var(--gd-dark-shadow) / 16%);
+}
 .gd-notices {
   background: var(--gd-raised);
 }

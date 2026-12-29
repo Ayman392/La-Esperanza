@@ -7,6 +7,7 @@ import {
   LogOut,
   Moon,
   Search,
+  Settings,
   Sun,
   X,
 } from "lucide-react";
@@ -49,7 +50,10 @@ function Dock({
       const current = container.querySelector<HTMLElement>(
         '[aria-current="page"]',
       );
-      if (!current) return;
+      if (!current) {
+        indicator.dataset.ready = "false";
+        return;
+      }
       indicator.style.width = `${current.offsetWidth}px`;
       indicator.style.height = `${current.offsetHeight}px`;
       indicator.style.transform = `translate(${current.offsetLeft}px, ${current.offsetTop}px)`;
@@ -147,6 +151,19 @@ function GlassDialog({
   );
 }
 
+const QUICK_SEARCH_ITEMS = [
+  ...ADMIN_NAV_ITEMS,
+  {
+    href: "/admin/settings",
+    label: "Store Settings",
+    short: "Settings",
+    description:
+      "Configure bKash/Nagad receiving wallets, delivery fees, bundles, and free testers.",
+    prompt: "Update bKash, Nagad, delivery charges, and store settings.",
+    icon: Settings,
+  },
+] as const;
+
 function QuickActionsDialog({
   onSelect,
   close,
@@ -156,7 +173,7 @@ function QuickActionsDialog({
 }) {
   const [query, setQuery] = useState("");
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  const results = ADMIN_NAV_ITEMS.filter((item) =>
+  const results = QUICK_SEARCH_ITEMS.filter((item) =>
     terms.every((term) =>
       `${item.label} ${item.description} ${item.prompt} ${item.href}`
         .toLowerCase()
@@ -213,7 +230,12 @@ export default function AdminShell({
 }: AdminShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const isSettingsPage = pathname === "/admin/settings";
   const currentNav = findAdminNavItem(pathname);
+  const activePrompt = isSettingsPage
+    ? "Update bKash, Nagad, delivery charges, and store settings."
+    : currentNav.prompt;
+  const dockActiveHref = isSettingsPage ? "" : currentNav.href;
 
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [modal, setModal] = useState<ModalKind>(null);
@@ -294,7 +316,7 @@ export default function AdminShell({
           >
             <span aria-hidden="true" className="gd-orb" />
             <span className="gd-prompt" key={pathname}>
-              {currentNav.prompt}
+              {activePrompt}
             </span>
             <Search aria-hidden="true" className="gd-ask-search" />
           </button>
@@ -336,6 +358,17 @@ export default function AdminShell({
               <Bell aria-hidden="true" />
             </button>
 
+            <Link
+              aria-current={pathname === "/admin/settings" ? "page" : undefined}
+              aria-label="Store Settings"
+              className="gd-icon-button"
+              data-active={pathname === "/admin/settings" ? "true" : undefined}
+              href="/admin/settings"
+              title="Store Settings"
+            >
+              <Settings aria-hidden="true" />
+            </Link>
+
             <button
               aria-label={signingOut ? "Signing out" : "Sign out"}
               className="gd-signout-button"
@@ -353,7 +386,7 @@ export default function AdminShell({
         </header>
 
         <div className="gd-stage-wrap">
-          <Dock activeHref={currentNav.href} side />
+          <Dock activeHref={dockActiveHref} side />
           <main className="gd-stage">
             <div className="gd-stage-scroll" ref={scrollAreaRef}>
               <div className="gd-content" key={pathname}>
@@ -361,7 +394,7 @@ export default function AdminShell({
               </div>
             </div>
           </main>
-          <Dock activeHref={currentNav.href} />
+          <Dock activeHref={dockActiveHref} />
         </div>
 
         <footer className="gd-footer">

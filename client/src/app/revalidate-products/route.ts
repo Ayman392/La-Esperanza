@@ -90,6 +90,7 @@ export async function POST(request: NextRequest) {
 
     revalidateTag("public-products", { expire: 0 });
     revalidateTag("public-reviews", { expire: 0 });
+    revalidateTag("public-delivery-settings", { expire: 0 });
     revalidatePath("/");
 
     return NextResponse.json(
@@ -144,6 +145,7 @@ export async function POST(request: NextRequest) {
 
   revalidateTag("public-products", { expire: 0 });
   revalidateTag("public-reviews", { expire: 0 });
+  revalidateTag("public-delivery-settings", { expire: 0 });
   revalidatePath("/");
 
   return NextResponse.json(
