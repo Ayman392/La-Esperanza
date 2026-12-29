@@ -17,6 +17,7 @@ import { createAuthRateLimiters } from "./middleware/rate-limit.js";
 import { createAdminCustomersRouter } from "./customers/admin-customers-router.js";
 import { createAdminExpensesRouter } from "./expenses/admin-expenses-router.js";
 import { createAdminOrdersRouter } from "./orders/admin-orders-router.js";
+import { createAdminOverviewRouter } from "./overview/admin-overview-router.js";
 import { createPublicOrdersRouter } from "./orders/public-orders-router.js";
 import { createAdminProductsRouter } from "./products/admin-products-router.js";
 import type { PhotoUploader } from "./products/product-storage.js";
@@ -195,6 +196,7 @@ export function createApp(options: CreateAppOptions = {}) {
     res.status(200).json({ user: owner, sessionNeedsRefresh });
   });
 
+  app.use("/api/admin/overview", createAdminOverviewRouter());
   app.use(
     "/api/admin/products",
     createAdminProductsRouter({ photoUploader: options.photoUploader }),
