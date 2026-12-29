@@ -67,13 +67,13 @@ import {
   ChevronLeft,
   CreditCard,
   Loader2,
-  Lock,
   Mail,
   MapPin,
   Minus,
   Phone,
   Plus,
   RefreshCw,
+  SendHorizontal,
   Shield,
   ShoppingBag,
   Trash2,
@@ -1454,7 +1454,7 @@ export default function Checkout({
                       </>
                     ) : (
                       <>
-                        <Lock aria-hidden="true" className="size-4" />
+                        <SendHorizontal aria-hidden="true" className="size-4" />
                         Place Order · {formatBdt(totalBdt)}
                       </>
                     )}
