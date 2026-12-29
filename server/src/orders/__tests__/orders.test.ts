@@ -1137,4 +1137,52 @@ describe("Checkout & Orders Backend APIs (/api/orders & /api/admin/orders)", () 
     expect(wsKeyRes.status).toBe(400);
     expect(wsKeyRes.body.code).toBe("VALIDATION_ERROR");
   });
+
+  it("exposes owner-only GET /api/admin/orders/meta with minimal partner fields, storeSettings, and active variants", async () => {
+    const guestRes = await request(app).get("/api/admin/orders/meta");
+    expect(guestRes.status).toBe(401);
+
+    const memberRes = await request(app)
+      .get("/api/admin/orders/meta")
+      .set("Cookie", memberCookie);
+    expect(memberRes.status).toBe(403);
+
+    const no2faRes = await request(app)
+      .get("/api/admin/orders/meta")
+      .set("Cookie", no2faCookie);
+    expect(no2faRes.status).toBe(403);
+
+    const okRes = await request(app)
+      .get("/api/admin/orders/meta")
+      .set("Cookie", ownerCookie);
+    expect(okRes.status).toBe(200);
+    expect(okRes.headers["cache-control"]).toBe("no-store");
+
+    // Partner projection must only contain { id, name }
+    expect(Array.isArray(okRes.body.availablePartners)).toBe(true);
+    const matchedPartner = okRes.body.availablePartners.find(
+      (p: Record<string, unknown>) => p.id === ownerUserId,
+    );
+    expect(matchedPartner).toBeDefined();
+    expect(Object.keys(matchedPartner).sort()).toEqual(["id", "name"]);
+
+    // StoreSettings present
+    expect(okRes.body.storeSettings).toMatchObject({
+      deliveryInsideDhakaBdt: expect.any(Number),
+      deliveryOutsideDhakaBdt: expect.any(Number),
+      requireAdvanceOutsideDhaka: expect.any(Boolean),
+      bundle3x15mlPriceBdt: expect.any(Number),
+      bundle3x30mlPriceBdt: expect.any(Number),
+      minStandaloneTesters: expect.any(Number),
+    });
+
+    // Active variant with live price, availability, and FIFO batches
+    const v15 = okRes.body.variants.find(
+      (v: { variantId: string }) => v.variantId === p1V15Id,
+    );
+    expect(v15).toBeDefined();
+    expect(v15.priceBdt).toBe(399);
+    expect(typeof v15.availableStock).toBe("number");
+    expect(Array.isArray(v15.batches)).toBe(true);
+  });
 });

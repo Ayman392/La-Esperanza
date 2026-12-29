@@ -15,6 +15,7 @@ import {
 import {
   createAdminOrder,
   getAdminOrderById,
+  getAdminOrdersMeta,
   inspectReturnedOrder,
   listAdminOrders,
   recordAdminOrderPayment,
@@ -69,6 +70,16 @@ export function createAdminOrdersRouter(
 
       const data = await listAdminOrders(parsed.data);
       res.status(200).json(data);
+    } catch (err) {
+      handleDomainError(err, res, next);
+    }
+  });
+
+  // IMPORTANT: Registered BEFORE GET /:id so "/meta" is never matched as an :id param.
+  router.get("/meta", async (_req, res, next) => {
+    try {
+      const meta = await getAdminOrdersMeta();
+      res.status(200).json(meta);
     } catch (err) {
       handleDomainError(err, res, next);
     }

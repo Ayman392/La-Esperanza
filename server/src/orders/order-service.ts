@@ -13,6 +13,7 @@ import {
   firePublicProductsRevalidate,
   type PublicProductsRevalidator,
 } from "../lib/revalidate-client.js";
+import { VARIANT_SIZE_ORDER } from "../products/product-schemas.js";
 import {
   aggregateOrderVariantQuantities,
   computeOrderPricing,
@@ -1242,6 +1243,96 @@ function toAdminOrderDetailDto(
     })),
     auditLogs,
     availablePartners: partners,
+  };
+}
+
+export async function getAdminOrdersMeta() {
+  const [partners, settingsRow, variants] = await Promise.all([
+    prisma.user.findMany({
+      where: { role: "OWNER", isActive: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
+    prisma.storeSettings.findUnique({ where: { id: 1 } }),
+    prisma.productVariant.findMany({
+      where: {
+        isActive: true,
+        product: { isActive: true },
+      },
+      select: {
+        id: true,
+        productId: true,
+        sku: true,
+        sizeType: true,
+        sizeLabel: true,
+        priceBdt: true,
+        stockOnHand: true,
+        stockReserved: true,
+        product: {
+          select: {
+            name: true,
+            slug: true,
+          },
+        },
+        batches: {
+          where: { remainingQty: { gt: 0 } },
+          orderBy: [{ filledAt: "asc" }, { createdAt: "asc" }],
+          select: {
+            id: true,
+            batchNumber: true,
+            remainingQty: true,
+            filledAt: true,
+          },
+        },
+      },
+    }),
+  ]);
+
+  const settings = settingsRow ?? DEFAULT_STORE_SETTINGS_FALLBACK;
+  const sizeRank = new Map<VariantSize, number>(
+    VARIANT_SIZE_ORDER.map((size, idx) => [size, idx]),
+  );
+
+  const sortedVariants = [...variants]
+    .sort((a, b) => {
+      const nameCmp = a.product.name.localeCompare(b.product.name);
+      if (nameCmp !== 0) return nameCmp;
+      return (sizeRank.get(a.sizeType) ?? 99) - (sizeRank.get(b.sizeType) ?? 99);
+    })
+    .map((v) => ({
+      variantId: v.id,
+      productId: v.productId,
+      productName: v.product.name,
+      productSlug: v.product.slug,
+      sku: v.sku,
+      sizeType: v.sizeType,
+      sizeLabel: v.sizeLabel,
+      priceBdt: v.priceBdt,
+      stockOnHand: v.stockOnHand,
+      stockReserved: v.stockReserved,
+      availableStock: Math.max(0, v.stockOnHand - v.stockReserved),
+      batches: v.batches.map((b) => ({
+        id: b.id,
+        batchNumber: b.batchNumber,
+        remainingQty: b.remainingQty,
+        filledAt: b.filledAt.toISOString(),
+      })),
+    }));
+
+  return {
+    availablePartners: partners,
+    storeSettings: {
+      deliveryInsideDhakaBdt: settings.deliveryInsideDhakaBdt,
+      deliveryOutsideDhakaBdt: settings.deliveryOutsideDhakaBdt,
+      requireAdvanceOutsideDhaka: settings.requireAdvanceOutsideDhaka,
+      bundle3x15mlPriceBdt: settings.bundle3x15mlPriceBdt,
+      bundle3x30mlPriceBdt: settings.bundle3x30mlPriceBdt,
+      minStandaloneTesters: settings.minStandaloneTesters,
+      freeTesterOn3x15mlEnabled: settings.freeTesterOn3x15mlEnabled,
+      freeTesterEvery15mlCount: settings.freeTesterEvery15mlCount,
+      freeTesterAppliesToBundle: settings.freeTesterAppliesToBundle,
+    },
+    variants: sortedVariants,
   };
 }
 
