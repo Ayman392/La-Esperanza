@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUpRight, RotateCcw } from "lucide-react";
+import Link from "next/link";
 
 interface StorefrontFooterProps {
   canReplayIntro: boolean;
@@ -42,6 +43,9 @@ export function StorefrontFooter({
         <a href="#collection">
           Explore the collection <ArrowUpRight aria-hidden="true" />
         </a>
+        <Link href="/track">
+          Track order <ArrowUpRight aria-hidden="true" />
+        </Link>
         {canReplayIntro ? (
           <button
             className="cutline-replay"

@@ -28,6 +28,7 @@ const DEFAULT_LINKS: ScrollNavLink[] = [
   { label: "Shop", href: "/shop" },
   { label: "Men", href: "/shop?gender=men" },
   { label: "Women", href: "/shop?gender=women" },
+  { label: "Track", href: "/track" },
 ];
 
 function isLinkActive(

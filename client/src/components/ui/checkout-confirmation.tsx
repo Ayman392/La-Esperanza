@@ -20,6 +20,7 @@ import {
   Copy,
   MapPin,
   MessageCircle,
+  PackageSearch,
   ShoppingBag,
   Wallet,
 } from "lucide-react";
@@ -321,18 +322,34 @@ export function CheckoutConfirmation({ order }: CheckoutConfirmationProps) {
             </Link>
           </Button>
 
-          {whatsappSupportHref ? (
-            <Button asChild size="lg">
-              <a
-                href={whatsappSupportHref}
-                rel="noopener noreferrer"
-                target="_blank"
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              asChild
+              className="border-border bg-transparent text-foreground hover:bg-accent hover:text-foreground"
+              size="lg"
+              variant="outline"
+            >
+              <Link
+                href={`/track?order=${encodeURIComponent(order.orderNumber)}`}
               >
-                <MessageCircle aria-hidden="true" className="mr-1.5 size-4" />
-                WhatsApp Support
-              </a>
+                <PackageSearch aria-hidden="true" className="mr-1.5 size-4" />
+                Track Order
+              </Link>
             </Button>
-          ) : null}
+
+            {whatsappSupportHref ? (
+              <Button asChild size="lg">
+                <a
+                  href={whatsappSupportHref}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  <MessageCircle aria-hidden="true" className="mr-1.5 size-4" />
+                  WhatsApp Support
+                </a>
+              </Button>
+            ) : null}
+          </div>
         </CardFooter>
       </Card>
     </div>
