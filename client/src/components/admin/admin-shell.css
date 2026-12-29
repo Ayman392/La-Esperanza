@@ -1324,6 +1324,9 @@
   block-size: 194px;
   margin-top: 5px;
 }
+.gd-stack-plot[data-dense="true"] {
+  gap: 2px;
+}
 .gd-command-chart .gd-stack-plot {
   block-size: 141px;
 }
@@ -1357,6 +1360,11 @@
   border-radius: 6px 6px 3px 3px;
   overflow: hidden;
 }
+.gd-stack-plot[data-dense="true"] .gd-stack-bar {
+  inline-size: min(86%, 14px);
+  min-inline-size: 3px;
+  border-radius: 4px 4px 2px 2px;
+}
 .gd-stack-bar i {
   display: block;
   flex-basis: 0;
@@ -1375,6 +1383,178 @@
   color: var(--gd-muted);
   margin-top: 7px;
   white-space: nowrap;
+}
+
+.gd-metric-link {
+  display: grid;
+  text-decoration: none;
+  color: inherit;
+  border-radius: 16px;
+  transition: transform 0.14s ease;
+}
+.gd-metric-link:hover {
+  transform: translateY(-1px);
+}
+.gd-metric-link:focus-visible {
+  outline: 2px solid var(--gd-focus);
+  outline-offset: 2px;
+}
+.gd-overview-stack {
+  display: grid;
+  gap: 12px;
+}
+.gd-overview-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.gd-queue-list {
+  display: grid;
+  gap: 7px;
+}
+.gd-queue-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--gd-line);
+  background: var(--gd-inner);
+  color: var(--gd-ink);
+  font-size: 12px;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+.gd-queue-row:hover {
+  background: var(--gd-raised);
+  border-color: var(--gd-rim);
+}
+.gd-queue-row[data-attention="true"] {
+  border-color: color-mix(in srgb, var(--gd-coral) 45%, var(--gd-line));
+}
+.gd-queue-row-main {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-inline-size: 0;
+}
+.gd-queue-row-text {
+  min-inline-size: 0;
+}
+.gd-queue-row-text strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 780;
+}
+.gd-queue-row-text small {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--gd-muted);
+}
+.gd-queue-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--gd-raised);
+  color: var(--gd-ink);
+  white-space: nowrap;
+}
+.gd-queue-badge[data-tone="coral"] {
+  background: color-mix(in srgb, var(--gd-coral) 16%, var(--gd-inner));
+  color: var(--gd-coral);
+}
+.gd-queue-badge[data-tone="teal"] {
+  background: color-mix(in srgb, var(--gd-teal) 14%, var(--gd-inner));
+  color: var(--gd-teal);
+}
+.gd-queue-badge[data-tone="ochre"] {
+  background: color-mix(in srgb, var(--gd-ochre) 16%, var(--gd-inner));
+  color: var(--gd-ochre);
+}
+.gd-lowstock-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.gd-lowstock-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--gd-coral) 35%, var(--gd-line));
+  background: color-mix(in srgb, var(--gd-coral) 10%, var(--gd-inner));
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--gd-ink);
+}
+.gd-partner-list {
+  display: grid;
+  gap: 8px;
+}
+.gd-partner-row {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gd-line);
+  background: var(--gd-inner);
+}
+.gd-partner-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.gd-partner-head strong {
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.gd-partner-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  font-size: 11px;
+}
+.gd-partner-stat span {
+  display: block;
+  font-size: 10px;
+  color: var(--gd-muted);
+}
+.gd-partner-stat strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.gd-partner-sub {
+  font-size: 10px;
+  color: var(--gd-muted);
+  border-top: 1px solid var(--gd-line);
+  padding-top: 6px;
+}
+.gd-order-link {
+  color: var(--gd-ink);
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-color: var(--gd-line);
+  text-underline-offset: 3px;
+}
+.gd-order-link:hover {
+  text-decoration-color: var(--gd-ink);
+}
+@media (max-width: 1023px) {
+  .gd-overview-bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .gd-dock {

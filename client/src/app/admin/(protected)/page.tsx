@@ -1,7 +1,8 @@
 import AdminDashboardView from "@/components/admin/admin-dashboard-view";
 import AdminErrorState from "@/components/admin/admin-error-state";
 import { checkAdminSession } from "@/lib/admin-auth";
-import { fetchAdminStockSummaryServer } from "@/lib/admin-stock-api";
+import { fetchAdminOverviewServer } from "@/lib/admin-overview-api";
+import { parseAdminOverviewRange } from "@/lib/admin-overview-types";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
@@ -9,13 +10,22 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Dashboard | LA ESPERANZA Admin",
-  description: "Daily overview for LA ESPERANZA admin",
+  description: "Live overview for LA ESPERANZA admin",
 };
 
-export default async function AdminDashboardPage() {
-  const [session, stockSummaryRes] = await Promise.all([
+interface AdminDashboardPageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function AdminDashboardPage({
+  searchParams,
+}: AdminDashboardPageProps) {
+  const params = await searchParams;
+  const initialRange = parseAdminOverviewRange(params.range);
+
+  const [session, overviewRes] = await Promise.all([
     checkAdminSession(),
-    fetchAdminStockSummaryServer(),
+    fetchAdminOverviewServer(initialRange),
   ]);
 
   if (session.status === "error") {
@@ -28,10 +38,9 @@ export default async function AdminDashboardPage() {
     redirect("/admin/login");
   }
 
-  const lowStockCount =
-    stockSummaryRes.status === "ok"
-      ? stockSummaryRes.summary.lowStockCount
-      : null;
+  if (overviewRes.status === "error") {
+    return <AdminErrorState message={overviewRes.message} />;
+  }
 
-  return <AdminDashboardView liveLowStockCount={lowStockCount} />;
+  return <AdminDashboardView initialData={overviewRes.data} />;
 }

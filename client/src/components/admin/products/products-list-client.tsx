@@ -13,7 +13,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import AdminPageHeader from "@/components/admin/admin-page-header";
-import { formatTaka } from "@/components/admin/admin-sample-data";
+import { formatTaka } from "@/lib/admin-format";
 import type {
   AdminProduct,
   AdminProductListResponse,

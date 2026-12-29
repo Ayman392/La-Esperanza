@@ -1,6 +1,6 @@
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
-import { type CountFormat, formatMetricCount } from "./admin-sample-data";
+import { type CountFormat, formatMetricCount } from "@/lib/admin-format";
 
 export function MetricCounter({
   value,
