@@ -6,6 +6,7 @@ import express, {
 import helmet from "helmet";
 import { auth } from "./auth/auth.js";
 import { env } from "./config/env.js";
+import type { PublicProductsRevalidator } from "./lib/revalidate-client.js";
 import {
   blockOwnerTwoFactorDisable,
   requireOwner,
@@ -13,6 +14,8 @@ import {
   type AuthenticatedOwner,
 } from "./middleware/auth.js";
 import { createAuthRateLimiters } from "./middleware/rate-limit.js";
+import { createAdminOrdersRouter } from "./orders/admin-orders-router.js";
+import { createPublicOrdersRouter } from "./orders/public-orders-router.js";
 import { createAdminProductsRouter } from "./products/admin-products-router.js";
 import type { PhotoUploader } from "./products/product-storage.js";
 import { createPublicProductsRouter } from "./products/public-products-router.js";
@@ -27,6 +30,9 @@ export interface CreateAppOptions {
   publicProductsRateLimitMax?: number;
   publicDeliveryRateLimitMax?: number;
   publicReviewsRateLimitMax?: number;
+  publicCheckoutRateLimitMax?: number;
+  publicTrackRateLimitMax?: number;
+  revalidatePublicProducts?: PublicProductsRevalidator;
 }
 
 function createClientIpSanitizer(trustProxyHops: number): RequestHandler {
@@ -149,6 +155,20 @@ export function createApp(options: CreateAppOptions = {}) {
     }),
   );
 
+  app.use(
+    "/api/orders",
+    createClientIpSanitizer(trustProxyHops),
+    createPublicOrdersRouter({
+      ...(options.publicCheckoutRateLimitMax !== undefined
+        ? { checkoutRateLimitMax: options.publicCheckoutRateLimitMax }
+        : {}),
+      ...(options.publicTrackRateLimitMax !== undefined
+        ? { trackRateLimitMax: options.publicTrackRateLimitMax }
+        : {}),
+      revalidatePublicProducts: options.revalidatePublicProducts,
+    }),
+  );
+
   app.use("/api/admin", (_req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
     next();
@@ -167,6 +187,12 @@ export function createApp(options: CreateAppOptions = {}) {
   );
   app.use("/api/admin/stock", createAdminStockRouter());
   app.use("/api/admin/reviews", createAdminReviewsRouter());
+  app.use(
+    "/api/admin/orders",
+    createAdminOrdersRouter({
+      revalidatePublicProducts: options.revalidatePublicProducts,
+    }),
+  );
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });

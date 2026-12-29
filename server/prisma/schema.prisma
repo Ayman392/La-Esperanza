@@ -368,6 +368,8 @@ model Order {
   returnedAt         DateTime?
   customerNote       String?
   adminNote          String?
+  idempotencyKey     String?      @unique
+  idempotencyHash    String?
   createdById        String?
   confirmedById      String?
   createdAt          DateTime     @default(now())

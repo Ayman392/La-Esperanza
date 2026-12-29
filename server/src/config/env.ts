@@ -21,6 +21,13 @@ const envSchema = z.object({
   CLOUDINARY_API_SECRET: z.string().trim().min(1).optional(),
   CLOUDINARY_URL: z.string().trim().min(1).optional(),
   CLOUDINARY_FOLDER: z.string().trim().min(1).default("la-esperanza/products"),
+  INTERNAL_REVALIDATE_SECRET: z.preprocess(
+    (value) =>
+      typeof value === "string" && value.trim().length === 0
+        ? undefined
+        : value,
+    z.string().trim().min(16).optional(),
+  ),
 });
 
 const parsed = envSchema.safeParse(process.env);
