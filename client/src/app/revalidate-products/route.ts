@@ -1,9 +1,32 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 
 const API_SERVER_URL = (
   process.env.API_SERVER_URL ?? "http://localhost:4000"
 ).replace(/\/$/, "");
+
+function sha256Buffer(value: string): Buffer {
+  return createHash("sha256").update(value, "utf8").digest();
+}
+
+function hasValidInternalRevalidateSecret(request: NextRequest): {
+  headerPresent: boolean;
+  valid: boolean;
+} {
+  const provided = request.headers.get("x-revalidate-secret")?.trim() ?? "";
+  if (!provided) {
+    return { headerPresent: false, valid: false };
+  }
+
+  const configured = process.env.INTERNAL_REVALIDATE_SECRET?.trim() ?? "";
+  if (!configured) {
+    return { headerPresent: true, valid: false };
+  }
+
+  const valid = timingSafeEqual(sha256Buffer(provided), sha256Buffer(configured));
+  return { headerPresent: true, valid };
+}
 
 function resolveExpectedOrigin(request: NextRequest): string | null {
   const host = request.headers.get("host")?.trim();
@@ -56,6 +79,25 @@ function isTrustedSameOrigin(request: NextRequest): string | null {
 }
 
 export async function POST(request: NextRequest) {
+  const internalAuth = hasValidInternalRevalidateSecret(request);
+  if (internalAuth.headerPresent) {
+    if (!internalAuth.valid) {
+      return NextResponse.json(
+        { error: "Forbidden" },
+        { status: 403, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    revalidateTag("public-products", { expire: 0 });
+    revalidateTag("public-reviews", { expire: 0 });
+    revalidatePath("/");
+
+    return NextResponse.json(
+      { revalidated: true },
+      { status: 200, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const verifiedOrigin = isTrustedSameOrigin(request);
   if (!verifiedOrigin) {
     return NextResponse.json(
