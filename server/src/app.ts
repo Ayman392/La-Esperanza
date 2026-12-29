@@ -14,6 +14,7 @@ import {
   type AuthenticatedOwner,
 } from "./middleware/auth.js";
 import { createAuthRateLimiters } from "./middleware/rate-limit.js";
+import { createAdminCustomersRouter } from "./customers/admin-customers-router.js";
 import { createAdminOrdersRouter } from "./orders/admin-orders-router.js";
 import { createPublicOrdersRouter } from "./orders/public-orders-router.js";
 import { createAdminProductsRouter } from "./products/admin-products-router.js";
@@ -193,6 +194,7 @@ export function createApp(options: CreateAppOptions = {}) {
       revalidatePublicProducts: options.revalidatePublicProducts,
     }),
   );
+  app.use("/api/admin/customers", createAdminCustomersRouter());
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });
