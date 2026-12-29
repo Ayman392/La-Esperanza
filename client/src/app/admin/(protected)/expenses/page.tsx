@@ -1,7 +1,8 @@
-import AdminEmptyPanel from "@/components/admin/admin-empty-panel";
 import AdminErrorState from "@/components/admin/admin-error-state";
-import AdminPageHeader from "@/components/admin/admin-page-header";
+import ExpensesClient from "@/components/admin/expenses/expenses-client";
 import { checkAdminSession } from "@/lib/admin-auth";
+import { fetchAdminExpensesServer } from "@/lib/admin-expenses-api";
+import { parseAdminExpensesFilters } from "@/lib/admin-expenses-types";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
@@ -11,8 +12,21 @@ export const metadata: Metadata = {
   title: "Expenses | LA ESPERANZA Admin",
 };
 
-export default async function AdminExpensesPage() {
-  const session = await checkAdminSession();
+interface AdminExpensesPageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function AdminExpensesPage({
+  searchParams,
+}: AdminExpensesPageProps) {
+  const params = await searchParams;
+  const initialFilters = parseAdminExpensesFilters(params);
+
+  const [session, expensesResult] = await Promise.all([
+    checkAdminSession(),
+    fetchAdminExpensesServer(initialFilters),
+  ]);
+
   if (session.status === "error") {
     return <AdminErrorState message={session.message} />;
   }
@@ -23,13 +37,15 @@ export default async function AdminExpensesPage() {
     redirect("/admin/login");
   }
 
+  if (expensesResult.status === "error") {
+    return <AdminErrorState message={expensesResult.message} />;
+  }
+
   return (
-    <>
-      <AdminPageHeader
-        description="Record business expenses, courier charges, and who paid."
-        title="Expenses"
-      />
-      <AdminEmptyPanel title="No expenses connected yet" />
-    </>
+    <ExpensesClient
+      currentOwnerId={session.owner.id}
+      initialData={expensesResult.data}
+      initialFilters={initialFilters}
+    />
   );
 }
