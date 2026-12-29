@@ -333,7 +333,11 @@ describe("StoreSettings API (/api/admin/settings & /api/settings/checkout)", () 
     const { checkout } = res.body as {
       checkout: Record<string, unknown>;
     };
-    expect(Object.keys(checkout).sort()).toEqual(["delivery", "wallets"]);
+    expect(Object.keys(checkout).sort()).toEqual([
+      "delivery",
+      "promos",
+      "wallets",
+    ]);
     expect(checkout).toEqual({
       delivery: {
         insideDhakaBdt: 65,
@@ -347,14 +351,21 @@ describe("StoreSettings API (/api/admin/settings & /api/settings/checkout)", () 
         },
         nagad: null,
       },
+      promos: {
+        bundle3x15mlPriceBdt: 1099,
+        bundle3x30mlPriceBdt: 1999,
+        minStandaloneTesters: 3,
+        freeTesterOn3x15mlEnabled: true,
+        freeTesterEvery15mlCount: 3,
+        freeTesterAppliesToBundle: true,
+      },
     });
 
     const serialized = JSON.stringify(res.body);
     expect(serialized).not.toContain("updatedById");
     expect(serialized).not.toContain("updatedAt");
-    expect(serialized).not.toContain("bundle3x15mlPriceBdt");
-    expect(serialized).not.toContain("minStandaloneTesters");
-    expect(serialized).not.toContain("freeTester");
+    expect(serialized).not.toContain("costBdt");
+    expect(serialized).not.toContain('"id"');
 
     // Rate limiting check
     const limitedApp = createApp({

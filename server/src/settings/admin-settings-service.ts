@@ -13,6 +13,15 @@ export interface PublicCheckoutWalletDto {
   accountType: PublicWalletAccountTypeLabel;
 }
 
+export interface PublicCheckoutPromosDto {
+  bundle3x15mlPriceBdt: number;
+  bundle3x30mlPriceBdt: number;
+  minStandaloneTesters: number;
+  freeTesterOn3x15mlEnabled: boolean;
+  freeTesterEvery15mlCount: number;
+  freeTesterAppliesToBundle: boolean;
+}
+
 export interface PublicCheckoutSettingsDto {
   delivery: {
     insideDhakaBdt: number;
@@ -23,6 +32,7 @@ export interface PublicCheckoutSettingsDto {
     bkash: PublicCheckoutWalletDto | null;
     nagad: PublicCheckoutWalletDto | null;
   };
+  promos: PublicCheckoutPromosDto;
 }
 
 export interface AdminStoreSettingsDto {
@@ -93,9 +103,9 @@ export const DEFAULT_ADMIN_STORE_SETTINGS: AdminStoreSettingsDto = {
 };
 
 /**
- * Strictly selects ONLY public checkout delivery + receiving wallet fields.
- * Never reads or returns updatedById, updatedAt, bundle pricing, or admin metadata.
- * Returns null for unset wallets — never fake/hardcoded numbers.
+ * Strictly selects ONLY public checkout delivery, receiving wallet, and promo
+ * rule fields. Never reads or returns updatedById, updatedAt, internal IDs, or
+ * cost fields. Returns null for unset wallets — never fake/hardcoded numbers.
  */
 export async function getPublicCheckoutSettings(): Promise<PublicCheckoutSettingsDto> {
   const row = await prisma.storeSettings.findUnique({
@@ -108,6 +118,12 @@ export async function getPublicCheckoutSettings(): Promise<PublicCheckoutSetting
       bkashAccountType: true,
       nagadNumber: true,
       nagadAccountType: true,
+      bundle3x15mlPriceBdt: true,
+      bundle3x30mlPriceBdt: true,
+      minStandaloneTesters: true,
+      freeTesterOn3x15mlEnabled: true,
+      freeTesterEvery15mlCount: true,
+      freeTesterAppliesToBundle: true,
     },
   });
 
@@ -121,6 +137,14 @@ export async function getPublicCheckoutSettings(): Promise<PublicCheckoutSetting
       wallets: {
         bkash: null,
         nagad: null,
+      },
+      promos: {
+        bundle3x15mlPriceBdt: 1099,
+        bundle3x30mlPriceBdt: 1999,
+        minStandaloneTesters: 3,
+        freeTesterOn3x15mlEnabled: true,
+        freeTesterEvery15mlCount: 3,
+        freeTesterAppliesToBundle: true,
       },
     };
   }
@@ -144,6 +168,14 @@ export async function getPublicCheckoutSettings(): Promise<PublicCheckoutSetting
             accountType: mapWalletAccountTypeLabel(row.nagadAccountType),
           }
         : null,
+    },
+    promos: {
+      bundle3x15mlPriceBdt: row.bundle3x15mlPriceBdt,
+      bundle3x30mlPriceBdt: row.bundle3x30mlPriceBdt,
+      minStandaloneTesters: row.minStandaloneTesters,
+      freeTesterOn3x15mlEnabled: row.freeTesterOn3x15mlEnabled,
+      freeTesterEvery15mlCount: row.freeTesterEvery15mlCount,
+      freeTesterAppliesToBundle: row.freeTesterAppliesToBundle,
     },
   };
 }
